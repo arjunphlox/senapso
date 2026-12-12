@@ -208,8 +208,17 @@ nonisolated enum SafariBridgeFiles {
                 if let text = request["text"] as? String { data = Data(text.utf8) }
                 else if let b64 = request["base64"] as? String, let d = Data(base64Encoded: b64) { data = d }
                 else { return ["error": "Nothing to write"] }
-                try fm.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-                try coordinated(writing: url) { try data.write(to: $0, options: .atomic) }
+                // Never write over a file iCloud hasn't downloaded yet: iCloud would keep both
+                // ("name 2.md"). Ask for it; Senapso web tries the write again later.
+                if notDownloaded(url) {
+                    try? fm.startDownloadingUbiquitousItem(at: url)
+                    return ["error": "Waiting for iCloud to download \(url.lastPathComponent)", "waiting": true]
+                }
+                let dir = url.deletingLastPathComponent()
+                if !fm.fileExists(atPath: dir.path) {
+                    try coordinated(writing: dir) { try fm.createDirectory(at: $0, withIntermediateDirectories: true) }
+                }
+                try coordinated(writing: url, options: .forReplacing) { try data.write(to: $0, options: .atomic) }
                 let v = try? url.resourceValues(forKeys: [.contentModificationDateKey, .fileSizeKey])
                 return ["ok": true, "size": v?.fileSize ?? data.count, "mtime": ms(v?.contentModificationDate ?? Date())]
             case "remove":
@@ -242,6 +251,17 @@ nonisolated enum SafariBridgeFiles {
         } catch {
             return fail(error)
         }
+    }
+
+    /// In iCloud but not on this device yet (an iPhone/iPad ".name.icloud" stand-in, or a Mac
+    /// file with only its name). Same rule as `FolderFiles.presence` in the app.
+    static func notDownloaded(_ url: URL) -> Bool {
+        let fm = FileManager.default
+        if fm.fileExists(atPath: url.path) {
+            let v = try? URL(fileURLWithPath: url.path).resourceValues(forKeys: [.isUbiquitousItemKey, .ubiquitousItemDownloadingStatusKey])
+            return v?.isUbiquitousItem == true && v?.ubiquitousItemDownloadingStatus.map { $0 != .current } == true
+        }
+        return fm.fileExists(atPath: url.deletingLastPathComponent().appendingPathComponent(".\(url.lastPathComponent).icloud").path)
     }
 
     static func coordinated(writing url: URL, options: NSFileCoordinator.WritingOptions = [], _ body: (URL) throws -> Void) throws {

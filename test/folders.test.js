@@ -32,6 +32,31 @@ test('buildLookup lists every folder holding an item, oldest-added first', () =>
   assert.strictEqual(m.get('C'), undefined);
 });
 
+// The same cases as FolderSourcesTests.testPlainName (Apple twin: FolderShow.plainName).
+const COPY_NAMES = [
+  ['items/2026/12/note 2.md', 'items/2026/12/note.md'],
+  ['media/abc/1 2.jpg', 'media/abc/1.jpg'],
+  ['items/2026/12/a-b-c 13.md', 'items/2026/12/a-b-c.md'],
+  ['README 2', 'README'],
+  ['items/2026/12/note.md', null],
+  ['items/2026/12/note-2.md', null],
+  ['media/abc/1.jpg', null],
+  ['items/2026 2/note.md', null],
+  [' 2.md', null],
+];
+
+test('plainName spots iCloud clash copies ("name 2.md") and gives the plain name', () => {
+  for (const [path, plain] of COPY_NAMES) assert.strictEqual(F.plainName(path), plain, path);
+});
+
+test('buildLookup makes the plain file the main one, never the iCloud copy', () => {
+  const folders = [{ id: 'f1', name: 'Senapso', addedAt: 10 }];
+  // The listing order puts "note 2.md" first (a space sorts before a dot).
+  const indexes = { f1: { files: { 'items/2026/12/note 2.md': { id: 'A' }, 'items/2026/12/note.md': { id: 'A' } } } };
+  const m = F.buildLookup(folders, indexes);
+  assert.deepStrictEqual(m.get('A').map((x) => x.path), ['items/2026/12/note.md']);
+});
+
 test('panel shows one Folder row per folder, just above Added', () => {
   const item = { slug: 's', title: 'Thing', source_url: 'https://example.com/x', domain: 'example.com', added_at: '2026-11-20T00:00:00Z' };
   const none = P.layout(item, {});

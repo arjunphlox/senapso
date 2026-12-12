@@ -132,9 +132,40 @@ extension FolderSources {
         get { Set(UserDefaults.standard.stringArray(forKey: Self.pendingKey) ?? []) }
         set {
             UserDefaults.standard.set(Array(newValue).sorted(), forKey: Self.pendingKey)
-            if unsavedCount != newValue.count { unsavedCount = newValue.count }
+            refreshUnsaved(newValue)
             if newValue.isEmpty, lastWriteError != nil { lastWriteError = nil }
         }
+    }
+
+    private static let awaitingKey = "senapso.folderWrites.awaitingDownload"
+
+    /// Owed writes whose file iCloud is still downloading (item id → the file). They aren't
+    /// failures, so the "not saved" pill leaves them out; each round tries them once the file
+    /// is here (`writePending`).
+    var awaitingDownload: [String: String] {
+        get { (UserDefaults.standard.dictionary(forKey: Self.awaitingKey) as? [String: String]) ?? [:] }
+        set {
+            UserDefaults.standard.set(newValue, forKey: Self.awaitingKey)
+            refreshUnsaved(pendingWrites)
+        }
+    }
+
+    /// The pill's count: owed writes that really failed, not ones waiting for iCloud.
+    func refreshUnsaved(_ owed: Set<String>) {
+        let waiting = awaitingDownload
+        let n = waiting.isEmpty ? owed.count : owed.filter { waiting[$0] == nil }.count
+        if unsavedCount != n { unsavedCount = n }
+    }
+
+    /// The item's file isn't on this device yet: ask iCloud for it and keep the write owed,
+    /// quietly. Writing now would make iCloud keep two files.
+    func waitForDownload(_ itemID: UUID, _ url: URL) {
+        try? FileManager.default.startDownloadingUbiquitousItem(at: url)
+        let key = itemID.uuidString.lowercased()
+        var waiting = awaitingDownload
+        if waiting[key] != url.path { waiting[key] = url.path; awaitingDownload = waiting }
+        owe(itemID)
+        folderLog.notice("write waits for iCloud to download \(url.lastPathComponent, privacy: .public)")
     }
 
     func owe(_ itemID: UUID) { owe([itemID]) }
@@ -160,10 +191,16 @@ extension FolderSources {
         var failedInARow = 0
         beginWriteBatch()
         defer { endWriteBatch() }
+        let waiting = awaitingDownload
         for raw in owed.sorted() {
             // The folder is refusing everything right now: stop and try again next round.
             guard canWrite, failedInARow < 10 else { break }
             guard let id = UUID(uuidString: raw) else { left.remove(raw); continue }
+            // Still downloading: not a failure, try again next round.
+            if let path = waiting[raw] {
+                if FolderFiles.presence(URL(fileURLWithPath: path)) == .notDownloaded { continue }
+                var w = awaitingDownload; w[raw] = nil; awaitingDownload = w   // here now; a new wait notes itself again
+            }
             var d = FetchDescriptor<Item>(predicate: #Predicate { $0.id == id })
             d.fetchLimit = 1
             guard let item = try? context.fetch(d).first else { left.remove(raw); continue }  // deleted since
@@ -177,6 +214,9 @@ extension FolderSources {
                 try? await Task.sleep(for: .milliseconds(50))
             }
         }
+        // A written item no longer waits.
+        let still = awaitingDownload.filter { left.contains($0.key) }
+        if still.count != awaitingDownload.count { awaitingDownload = still }
         pendingWrites = left
         folderLog.info("owed writes: \(done, privacy: .public) written, \(left.count, privacy: .public) still owed")
         return done
@@ -216,6 +256,12 @@ extension FolderSources {
         guard let folderID = main?.folderID ?? from ?? savesFolderID.flatMap({ isWritable($0) ? $0 : nil }) ?? folders.first(where: { isWritable($0.id) })?.id,
               let root = roots[folderID] else { owe(item.id); return nil }
         let itemID = item.id.uuidString.lowercased()
+        // Never write over a file iCloud hasn't downloaded yet (that is how "name 2.md"
+        // copies were made): wait for it, quietly.
+        if let main, FolderFiles.presence(main.fileURL) == .notDownloaded {
+            waitForDownload(item.id, main.fileURL)
+            return nil
+        }
         var (entities, paths) = context(folderID)
         var existing: (path: String, copy: FolderWriter.Copy)?
         var current: FolderFiles.Read?
@@ -250,7 +296,7 @@ extension FolderSources {
             }
         }
         do {
-            for e in out.entities where !FileManager.default.fileExists(atPath: root.appendingPathComponent(e.path).path) {
+            for e in out.entities where FolderFiles.presence(root.appendingPathComponent(e.path)) == .missing {
                 let stat = try FolderFiles.write(Data(e.text.utf8), to: root.appendingPathComponent(e.path))
                 noteIndexed(folderID, e.path, id: e.entity.id, stat, ent: .init(name: e.entity.name, kind: e.entity.kind, aliases: e.entity.aliases))
             }
@@ -262,6 +308,9 @@ extension FolderSources {
             finishWrites([folderID])
             folderLog.info("wrote \(out.path, privacy: .public) (\(existing == nil ? "new" : "update", privacy: .public))")
             return out.path
+        } catch is FolderFiles.NotDownloaded {
+            waitForDownload(item.id, root.appendingPathComponent(out.path))
+            return nil
         } catch {
             folderLog.error("write failed \(itemID, privacy: .public): \(String(describing: error), privacy: .public)")
             owe(item.id)
@@ -354,14 +403,16 @@ extension FolderSources {
         let images = Self.orderedImages(item)
         for m in media {
             let dest = root.appendingPathComponent(m.file)
-            if FileManager.default.fileExists(atPath: dest.path) { continue }
+            // Already there, or in iCloud and not downloaded yet: never write a second copy ("1 2.jpg").
+            if FolderFiles.presence(dest) != .missing { continue }
             if m.index < images.count, let data = images[m.index].data {
                 _ = try? FolderFiles.write(data, to: dest)
             } else if !m.remote.isEmpty {
                 guard m.remote.hasPrefix("http"), let url = URL(string: m.remote) else { continue }
                 Task.detached(priority: .utility) {
                     guard let (data, response) = try? await URLSession.shared.data(from: url),
-                          (response as? HTTPURLResponse)?.statusCode == 200, !data.isEmpty else { return }
+                          (response as? HTTPURLResponse)?.statusCode == 200, !data.isEmpty,
+                          FolderFiles.presence(dest) == .missing else { return }
                     _ = try? FolderFiles.write(data, to: dest)
                 }
             }
@@ -458,6 +509,73 @@ extension FolderSources {
                 }
                 self.finishWrites(Set(done.map(\.0)))
                 for folder in Set(done.map(\.0)) { Self.saveUnread(folder, self.unread[folder] ?? [:]); self.readChanged(folder) }
+            }
+        }
+    }
+
+    /// iCloud clash copies in one folder: "name 2.md" beside "name.md", both holding the same
+    /// item (iCloud keeps both when a file is written before it has downloaded, or on two
+    /// devices at once). The copy's edits merge into the plain file (tags and links combine,
+    /// the newer value wins, both notes kept), then the copy moves to .trash/<day>/, where it
+    /// stays 30 days. Editing never deletes anything. Both files must be on this device;
+    /// otherwise iCloud is asked for them and the next read tries again.
+    func mergeClashCopies(_ folderID: UUID) {
+        guard isWritable(folderID), !clashMerging.contains(folderID), let root = roots[folderID],
+              let files = indexes[folderID] else { return }
+        var jobs: [(id: String, main: String, copy: String)] = []
+        for (path, entry) in files where FolderWriter.isLibraryID(entry.id) {
+            guard let plain = FolderShow.plainName(path), files[plain]?.id == entry.id else { continue }
+            jobs.append((entry.id, plain, path))
+        }
+        guard !jobs.isEmpty else { return }
+        clashMerging.insert(folderID)
+        folderLog.notice("iCloud copies to merge: \(jobs.count, privacy: .public)")
+        let work = jobs
+        Task.detached(priority: .utility) {
+            var done: [(id: String, main: String, copy: String, stat: FolderFiles.Stat?)] = []
+            for job in work {
+                let mainURL = root.appendingPathComponent(job.main), copyURL = root.appendingPathComponent(job.copy)
+                let waiting = [mainURL, copyURL].filter { FolderFiles.presence($0) != .here }
+                guard waiting.isEmpty else {
+                    for url in waiting { try? FileManager.default.startDownloadingUbiquitousItem(at: url) }
+                    continue
+                }
+                guard let m = FolderFiles.read(mainURL), var main = FolderWriter.readCopy(m.text),
+                      let c = FolderFiles.read(copyURL), var copy = FolderWriter.readCopy(c.text) else {
+                    folderLog.notice("could not open iCloud copy pair \(job.copy, privacy: .public)"); continue
+                }
+                main.modified = m.modified
+                copy.modified = c.modified
+                let text = FolderWriter.copyText(FolderWriter.merge(main, copy))
+                do {
+                    var stat: FolderFiles.Stat?
+                    if text != m.text { stat = try FolderFiles.write(Data(text.utf8), to: mainURL) }
+                    try FolderFiles.move(copyURL, to: root.appendingPathComponent(FolderWriter.trashPath(job.copy)))
+                    done.append((job.id, job.main, job.copy, stat))
+                    folderLog.notice("merged iCloud copy \(job.copy, privacy: .public) into \(job.main, privacy: .public), copy to .trash")
+                } catch {
+                    folderLog.error("could not merge iCloud copy \(job.copy, privacy: .public): \(error.localizedDescription, privacy: .public)")
+                }
+            }
+            let merged = done
+            await MainActor.run {
+                self.clashMerging.remove(folderID)
+                guard !merged.isEmpty else { return }
+                var log = self.written
+                for d in merged {
+                    self.noteRemoved(folderID, d.copy)
+                    if let stat = d.stat {
+                        self.noteIndexed(folderID, d.main, id: d.id, stat)
+                        // The plain file now holds the copy's edits: Senapso takes them in too.
+                        self.unread[folderID, default: [:]][d.main] = true
+                    }
+                    // Senapso's last write went to the copy: the plain file is the item's file now.
+                    if log[d.id]?.folderID == folderID, log[d.id]?.path == d.copy { log[d.id] = nil }
+                }
+                self.written = log
+                self.finishWrites([folderID])
+                Self.saveUnread(folderID, self.unread[folderID] ?? [:])
+                self.readChanged(folderID)
             }
         }
     }

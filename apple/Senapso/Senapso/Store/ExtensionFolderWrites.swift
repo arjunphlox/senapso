@@ -83,19 +83,19 @@ enum ExtensionFolderWrites {
         var out = FolderWriter.itemFile(wire, entities: [], paths: &paths, existing: existing, localExts: localExts)
         // The app's index isn't here: step past names already taken on disk.
         var tries = 0
-        while existing == nil, tries < 50, FileManager.default.fileExists(atPath: root.appendingPathComponent(out.path).path) {
+        while existing == nil, tries < 50, FolderFiles.presence(root.appendingPathComponent(out.path)) != .missing {
             paths.insert(out.path.lowercased())
             out = FolderWriter.itemFile(wire, entities: [], paths: &paths, existing: nil, localExts: localExts)
             tries += 1
         }
         do {
-            for e in out.entities where !FileManager.default.fileExists(atPath: root.appendingPathComponent(e.path).path) {
+            for e in out.entities where FolderFiles.presence(root.appendingPathComponent(e.path)) == .missing {
                 _ = try put(Data(e.text.utf8), at: root.appendingPathComponent(e.path))
             }
             let images = FolderItemWire.orderedImages(item)
             for m in out.media where m.index < images.count {
                 let dest = root.appendingPathComponent(m.file)
-                guard !FileManager.default.fileExists(atPath: dest.path), let data = images[m.index].data else { continue }
+                guard FolderFiles.presence(dest) == .missing, let data = images[m.index].data else { continue }
                 _ = try? put(data, at: dest)
             }
             let stat = try put(Data(out.text.utf8), at: root.appendingPathComponent(out.path))
@@ -123,6 +123,12 @@ enum ExtensionFolderWrites {
     /// told about the new file and uploads it (a plain write from an extension can sit on
     /// the phone unseen).
     private static func put(_ data: Data, at url: URL) throws -> FolderFiles.Stat {
+        // Never over a file iCloud hasn't downloaded: iCloud would keep both ("name 2.md").
+        // The app writes the item once the file is here.
+        if FolderFiles.presence(url) == .notDownloaded {
+            try? FileManager.default.startDownloadingUbiquitousItem(at: url)
+            throw FolderFiles.NotDownloaded(name: url.lastPathComponent)
+        }
         let dir = url.deletingLastPathComponent()
         if !FileManager.default.fileExists(atPath: dir.path) {
             var coordError: NSError?

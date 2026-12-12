@@ -19,6 +19,41 @@ final class FolderShowTests: XCTestCase {
         return nil
     }
 
+    /// iCloud clash copies: the same cases as COPY_NAMES in test/folders.test.js (web twin `plainName`).
+    func testPlainNameSpotsICloudCopies() {
+        let cases: [(String, String?)] = [
+            ("items/2026/12/note 2.md", "items/2026/12/note.md"),
+            ("media/abc/1 2.jpg", "media/abc/1.jpg"),
+            ("items/2026/12/a-b-c 13.md", "items/2026/12/a-b-c.md"),
+            ("README 2", "README"),
+            ("items/2026/12/note.md", nil),
+            ("items/2026/12/note-2.md", nil),
+            ("media/abc/1.jpg", nil),
+            ("items/2026 2/note.md", nil),
+            (" 2.md", nil),
+        ]
+        for (path, plain) in cases { XCTAssertEqual(S.plainName(path), plain, path) }
+    }
+
+    /// A file that is missing, here, or only an iCloud stand-in (".name.icloud") on this device.
+    func testPresenceSeesICloudStandIns() throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("presence-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let here = dir.appendingPathComponent("a.md"), away = dir.appendingPathComponent("b.jpg")
+        try Data("x".utf8).write(to: here)
+        try Data().write(to: dir.appendingPathComponent(".b.jpg.icloud"))
+        XCTAssertEqual(FolderFiles.presence(here), .here)
+        XCTAssertEqual(FolderFiles.presence(away), .notDownloaded)
+        XCTAssertEqual(FolderFiles.presence(dir.appendingPathComponent("c.md")), .missing)
+        // Never written over: the write waits for the download instead.
+        XCTAssertThrowsError(try FolderFiles.write(Data("y".utf8), to: away)) { XCTAssertTrue($0 is FolderFiles.NotDownloaded) }
+        XCTAssertFalse(FileManager.default.fileExists(atPath: away.path))
+        // A plain write is coordinated and lands as before.
+        try FolderFiles.write(Data("z".utf8), to: dir.appendingPathComponent("new/c.md"))
+        XCTAssertEqual(try String(contentsOf: dir.appendingPathComponent("new/c.md"), encoding: .utf8), "z")
+    }
+
     func testFileKindsMatchTheWeb() {
         let cases = fixtures["kinds"]?.array ?? []
         XCTAssertFalse(cases.isEmpty)

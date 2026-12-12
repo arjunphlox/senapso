@@ -129,6 +129,22 @@
    * A Senapso file is a copy ({ folderId, name, path }); a file of the person's own that
    * lists the item's link is marked `found: true` (Senapso never writes or moves those).
    */
+  /**
+   * iCloud Drive names a clash copy "name 2.md" / "1 2.jpg" (a space and a number before the
+   * extension). Returns the plain name ("name.md") for such a path, else null. Apple twin:
+   * `FolderShow.plainName`. A copy is only treated as one when its plain file holds the same id.
+   */
+  function plainName(path) {
+    const m = /^(.*[^\s/]) \d+(\.[A-Za-z0-9]+)?$/.exec(String(path || ''));
+    return m ? m[1] + (m[2] || '') : null;
+  }
+  /** Plain names before iCloud copies, so "name.md" is always an item's main file, never "name 2.md". */
+  function plainFirst(entries) {
+    const plain = [], copies = [];
+    for (const e of entries) (plainName(e[0]) ? copies : plain).push(e);
+    return plain.concat(copies);
+  }
+
   function buildLookup(folders, indexes) {
     const byItem = new Map();
     const ordered = folders.slice().sort((a, b) => (a.addedAt || 0) - (b.addedAt || 0));
@@ -139,7 +155,7 @@
     };
     for (const f of ordered) {
       const files = (indexes[f.id] && indexes[f.id].files) || {};
-      for (const [path, entry] of Object.entries(files)) {
+      for (const [path, entry] of plainFirst(Object.entries(files))) {
         if (entry && entry.id) note(entry.id, { folderId: f.id, name: f.name, path });
       }
     }
@@ -165,7 +181,7 @@
     return `${d} day${d === 1 ? '' : 's'} ago`;
   }
 
-  const pure = { headerId, headerEntity, isLibraryId, countItems, ingestFile, mediaFile, ownFile, fileOf, savesFolder, skipDir, buildLookup, agoLabel };
+  const pure = { plainName, headerId, headerEntity, isLibraryId, countItems, ingestFile, mediaFile, ownFile, fileOf, savesFolder, skipDir, buildLookup, agoLabel };
   if (typeof window === 'undefined') {
     if (typeof module !== 'undefined') module.exports = pure;
     return;

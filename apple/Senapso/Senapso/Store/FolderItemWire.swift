@@ -83,32 +83,73 @@ nonisolated enum FolderFiles {
         return Read(text: String(decoding: data, as: UTF8.self), modified: s.modified, size: s.size)
     }
 
-    /// Atomic write (temp file + rename), creating folders as needed.
+    /// A write that has to wait: iCloud hasn't brought the file to this device yet. Writing
+    /// over it now makes iCloud keep both files ("name 2.md" beside "name.md", Dec 2026), so
+    /// Senapso asks iCloud for it and writes once it's here.
+    struct NotDownloaded: LocalizedError {
+        let name: String
+        var errorDescription: String? { "Waiting for iCloud to download \(name)" }
+    }
+
+    enum Presence: Equatable { case missing, here, notDownloaded }
+
+    /// Whether a file is on this device: missing, here, or in iCloud but not downloaded (an
+    /// iPhone/iPad ".name.icloud" stand-in, or a Mac file with only its name and no contents).
+    static func presence(_ url: URL) -> Presence {
+        let fm = FileManager.default
+        if fm.fileExists(atPath: url.path) {
+            // A fresh URL: resource values are cached on the URL object.
+            let fresh = URL(fileURLWithPath: url.path)
+            if let v = try? fresh.resourceValues(forKeys: [.isUbiquitousItemKey, .ubiquitousItemDownloadingStatusKey]),
+               v.isUbiquitousItem == true, let state = v.ubiquitousItemDownloadingStatus, state != .current {
+                return .notDownloaded
+            }
+            return .here
+        }
+        let stand = url.deletingLastPathComponent().appendingPathComponent(".\(url.lastPathComponent).icloud")
+        return fm.fileExists(atPath: stand.path) ? .notDownloaded : .missing
+    }
+
+    /// Makes a folder (and the ones above it) through a file coordinator, so iCloud Drive
+    /// knows about it and never keeps a second "12 2" folder beside it.
+    static func makeFolder(_ dir: URL) throws {
+        guard !FileManager.default.fileExists(atPath: dir.path) else { return }
+        var coordError: NSError?
+        var mkError: Error?
+        NSFileCoordinator(filePresenter: nil).coordinate(writingItemAt: dir, options: [], error: &coordError) { target in
+            do { try FileManager.default.createDirectory(at: target, withIntermediateDirectories: true) } catch { mkError = error }
+        }
+        if let e = coordError ?? mkError { throw e }
+    }
+
+    /// Every folder write goes through a file coordinator (Dec 12 2026), so iCloud Drive
+    /// knows Senapso is writing and never keeps a second copy ("name 2.md"). A file iCloud
+    /// hasn't downloaded yet is never written over: `NotDownloaded` (the write stays owed).
     @discardableResult
     static func write(_ data: Data, to url: URL) throws -> Stat {
-        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        let here = presence(url)
+        if here == .notDownloaded {
+            try? FileManager.default.startDownloadingUbiquitousItem(at: url)
+            throw NotDownloaded(name: url.lastPathComponent)
+        }
+        try makeFolder(url.deletingLastPathComponent())
         do {
-            try data.write(to: url, options: .atomic)
+            try coordinatedWrite(data, to: url)
         } catch {
-            // A write can be refused (Code 513) while iCloud Drive is changing the file, e.g.
-            // bringing in a copy from another device. Ask iCloud for a turn, then write again.
-            guard FileManager.default.fileExists(atPath: url.path) else { throw error }
-            folderLog.notice("write refused, trying again with iCloud's turn: \(url.lastPathComponent, privacy: .public) [\(iCloudState(url), privacy: .public)]: \(error.localizedDescription, privacy: .public)")
+            // A write can be refused (Code 513) while iCloud Drive is changing the file.
+            guard here == .here else { throw error }
+            folderLog.notice("coordinated write refused: \(url.lastPathComponent, privacy: .public) [\(iCloudState(url), privacy: .public)]: \(error.localizedDescription, privacy: .public)")
+            // Dec 1 2026 on the Mac: replacing an existing file (a safe write puts a new
+            // file over the old one) was refused while creating files still worked.
+            // Try writing into the existing file itself, then a swap: new copy first,
+            // old file removed, new copy given its name. Each step is logged, so the
+            // Mac log shows which way works.
             do {
-                try coordinatedWrite(data, to: url)
+                try inPlaceWrite(data, to: url)
+                folderLog.notice("wrote in place: \(url.lastPathComponent, privacy: .public)")
             } catch {
-                // Dec 1 2026 on the Mac: replacing an existing file (a safe write puts a new
-                // file over the old one) was refused while creating files still worked.
-                // Try writing into the existing file itself, then a swap: new copy first,
-                // old file removed, new copy given its name. Each step is logged, so the
-                // Mac log shows which way works.
-                do {
-                    try inPlaceWrite(data, to: url)
-                    folderLog.notice("wrote in place: \(url.lastPathComponent, privacy: .public)")
-                } catch {
-                    try swapWrite(data, to: url)
-                    folderLog.notice("wrote by swap: \(url.lastPathComponent, privacy: .public)")
-                }
+                try swapWrite(data, to: url)
+                folderLog.notice("wrote by swap: \(url.lastPathComponent, privacy: .public)")
             }
         }
         return stat(url) ?? Stat(modified: Date().timeIntervalSince1970, size: data.count)
@@ -172,17 +213,24 @@ nonisolated enum FolderFiles {
     }
 
     /// Moves a file inside one folder; an existing file at the destination gets a -2, -3… name.
+    /// Coordinated, so iCloud Drive sees a move (not a delete plus a new file).
     static func move(_ from: URL, to: URL) throws {
         let fm = FileManager.default
         guard fm.fileExists(atPath: from.path) else { return }
-        try fm.createDirectory(at: to.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try makeFolder(to.deletingLastPathComponent())
         var dest = to
         var n = 2
-        while fm.fileExists(atPath: dest.path) {
+        while presence(dest) != .missing {
             dest = to.deletingLastPathComponent().appendingPathComponent("\(to.deletingPathExtension().lastPathComponent)-\(n).\(to.pathExtension)")
             n += 1
         }
-        try fm.moveItem(at: from, to: dest)
+        var coordError: NSError?
+        var moveError: Error?
+        NSFileCoordinator(filePresenter: nil).coordinate(writingItemAt: from, options: .forMoving, writingItemAt: dest, options: .forReplacing,
+                                                         error: &coordError) { a, b in
+            do { try fm.moveItem(at: a, to: b) } catch { moveError = error }
+        }
+        if let e = coordError ?? moveError { throw e }
     }
 
     /// Removes .trash/<day> folders older than 30 days.

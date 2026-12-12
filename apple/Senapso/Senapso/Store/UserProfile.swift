@@ -196,7 +196,8 @@ extension UserProfileStore {
         if photo {
             if let data = try? Data(contentsOf: Self.avatarFileURL) {
                 let file = "profile.\(Self.photoExt(data))"
-                try? data.write(to: root.appendingPathComponent(file), options: .atomic)
+                // Through FolderFiles: coordinated, and never over a file iCloud hasn't downloaded.
+                _ = try? FolderFiles.write(data, to: root.appendingPathComponent(file))
                 p["photo"] = file
             } else {
                 p["photo"] = nil
@@ -204,7 +205,7 @@ extension UserProfileStore {
         }
         info["profile"] = p
         guard let out = try? JSONSerialization.data(withJSONObject: info, options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]) else { return }
-        try? (out + Data("\n".utf8)).write(to: root.appendingPathComponent("senapso.json"), options: .atomic)
+        _ = try? FolderFiles.write(out + Data("\n".utf8), to: root.appendingPathComponent("senapso.json"))
     }
 
     private static func readInfo(_ root: URL) -> [String: Any] {

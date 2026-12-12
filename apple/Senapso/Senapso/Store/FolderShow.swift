@@ -26,6 +26,28 @@ nonisolated enum FolderShow {
         "unreadable": "Can’t be opened",
     ]
 
+    /// iCloud Drive names a clash copy "name 2.md" / "1 2.jpg" (a space and a number before
+    /// the extension). Returns the plain name ("name.md") for such a path, else nil. Web twin:
+    /// `plainName` in folders.js (same cases in both tests). A copy only counts as one when
+    /// its plain file holds the same id.
+    static func plainName(_ path: String) -> String? {
+        let slash = path.lastIndex(of: "/").map { path.index(after: $0) } ?? path.startIndex
+        let name = path[slash...]
+        var stem = Substring(name), ext = ""
+        if let dot = name.lastIndex(of: "."), dot != name.startIndex {
+            let e = name[name.index(after: dot)...]
+            if !e.isEmpty, e.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber) }) {
+                stem = name[..<dot]; ext = "." + e
+            }
+        }
+        guard let space = stem.lastIndex(of: " ") else { return nil }
+        let digits = stem[stem.index(after: space)...]
+        let base = stem[..<space]
+        guard !digits.isEmpty, digits.allSatisfy({ $0.isASCII && $0.isNumber }),
+              let last = base.last, !last.isWhitespace else { return nil }
+        return String(path[..<slash]) + base + ext
+    }
+
     /// Senapso keeps its items in an items/ folder: a file there is Senapso's, even when broken.
     static func inItems(_ path: String) -> Bool { path.hasPrefix("items/") || path.contains("/items/") }
     /// People and places files: details items point to. A saved studio, person or foundry

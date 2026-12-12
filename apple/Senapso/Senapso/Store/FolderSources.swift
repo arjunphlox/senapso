@@ -103,6 +103,8 @@ final class FolderSources {
     /// Copies whose edits couldn't be merged into the item's main file (the main file
     /// refused the write): their edits are taken straight from the copy ("folderID|path").
     var takeFromCopy = Set<String>()
+    /// Folders whose iCloud clash copies ("name 2.md") are being merged now (`mergeClashCopies`).
+    @ObservationIgnored var clashMerging = Set<UUID>()
     /// Item id (lowercased) → the folder whose spreadsheet or export it came from: its
     /// Markdown file is written there.
     var origin: [String: UUID] = [:]
@@ -148,7 +150,7 @@ final class FolderSources {
             else { status[folder.id] = .unreachable("Not reachable. It may have moved: use ⋯ › Pick again.") }
         }
         rebuildLookup()
-        unsavedCount = pendingWrites.count
+        refreshUnsaved(pendingWrites)
         startSharing()
     }
 
@@ -374,6 +376,7 @@ final class FolderSources {
             rebuildLookup()
             if isWritable(id) {
                 if !changed.isEmpty { mergeCopies(changed, changedIn: id) }
+                mergeClashCopies(id)
                 if let root = roots[id] { Task.detached(priority: .utility) { FolderFiles.clearTrash(root: root) } }
             }
             if folders[i].ingest == true { ingest(id) }
@@ -411,7 +414,10 @@ final class FolderSources {
         var covers: [UUID: URL] = [:]
         for folder in folders.sorted(by: { $0.addedAt < $1.addedAt }) {
             guard let root = roots[folder.id], let files = indexes[folder.id] else { continue }
-            for (path, entry) in files {
+            // Plain names first: an iCloud copy ("name 2.md") never becomes the main file.
+            // (Two passes, not a sort: this runs after every batch of writes on ~8,000 files.)
+            let clashCopies = files.filter { FolderShow.plainName($0.key) != nil }
+            for (path, entry) in Array(files.filter { clashCopies[$0.key] == nil }) + Array(clashCopies) {
                 if entry.ent == nil, let uuid = UUID(uuidString: entry.id), covers[uuid] == nil {
                     if let cover = entry.cover {
                         if !cover.isEmpty, let rel = Self.coverPath(file: path, cover: cover) {
