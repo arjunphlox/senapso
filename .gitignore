@@ -44,3 +44,6 @@ apple/**/*[0-9].xcodeproj/
 
 # Chrome extension build output (node scripts/build-chrome-extension.js)
 dist-chrome/
+
+# Claude desktop extension build output (node scripts/build-claude-extension.mjs)
+dist-claude/

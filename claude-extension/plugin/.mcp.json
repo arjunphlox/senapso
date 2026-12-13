@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "senapso-library": {
+      "command": "node",
+      "args": ["${CLAUDE_PLUGIN_ROOT}/server/index.js"],
+      "env": { "SENAPSO_MCP_MAIN": "1" }
+    }
+  }
+}

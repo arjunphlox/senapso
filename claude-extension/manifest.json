@@ -1,0 +1,48 @@
+{
+  "manifest_version": "0.3",
+  "name": "senapso",
+  "display_name": "Senapso",
+  "version": "0.1.0",
+  "description": "Ask Claude about your Senapso library: search your saves, count your tastes over time, open canvases and saved views.",
+  "long_description": "Senapso for Claude reads your Senapso Library folder on this computer, so Claude can answer questions across all your saves: what you saved about a topic, how your taste changed between years, which saves connect, and what is on a canvas or saved view.\n\nIt runs on your computer only. Senapso has no server and no account: Claude sees just what a tool returns for a question you asked, under your own Claude plan. This version only reads; it never changes or deletes a file.",
+  "author": { "name": "Arjun Phlox", "url": "https://senapso.arjunphlox.workers.dev" },
+  "homepage": "https://senapso.arjunphlox.workers.dev",
+  "icon": "icon.png",
+  "server": {
+    "type": "node",
+    "entry_point": "server/index.js",
+    "mcp_config": {
+      "command": "node",
+      "args": ["${__dirname}/server/index.js"],
+      "env": {
+        "SENAPSO_LIBRARY": "${user_config.library}",
+        "SENAPSO_MCP_MAIN": "1"
+      }
+    }
+  },
+  "tools": [
+    { "name": "search_library", "description": "Search your saves by words, kind, tag, colour or date" },
+    { "name": "get_item", "description": "Open one save with its tags, people, places and note" },
+    { "name": "related_items", "description": "Saves Senapso links to one save, with the reasons" },
+    { "name": "library_stats", "description": "Count tags, kinds, colours, sites and reasons, overall or per year or month" },
+    { "name": "list_canvases", "description": "The library canvas and your saved views" },
+    { "name": "get_canvas", "description": "Cards, groups, links and notes of one canvas" },
+    { "name": "get_picture", "description": "Look at a save's cover picture" }
+  ],
+  "keywords": ["senapso", "library", "bookmarks", "moodboard", "notes"],
+  "license": "UNLICENSED",
+  "privacy_policies": ["https://senapso.com/privacy"],
+  "compatibility": {
+    "platforms": ["darwin", "win32"],
+    "runtimes": { "node": ">=18.0.0" }
+  },
+  "user_config": {
+    "library": {
+      "type": "directory",
+      "title": "Senapso Library folder",
+      "description": "Your Senapso Library folder. On a Mac it is in iCloud Drive; on Windows, in iCloud for Windows.",
+      "required": true,
+      "default": "${HOME}/Library/Mobile Documents/com~apple~CloudDocs/Senapso Library"
+    }
+  }
+}

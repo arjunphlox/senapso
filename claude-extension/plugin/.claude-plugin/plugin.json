@@ -1,0 +1,8 @@
+{
+  "name": "senapso",
+  "displayName": "Senapso",
+  "version": "0.1.0",
+  "description": "Ask Claude about your Senapso library: search your saves, see how your taste changed over time, and pull saves for a brief. Reads your Senapso Library folder on this computer.",
+  "author": { "name": "Arjun Phlox", "url": "https://senapso.arjunphlox.workers.dev" },
+  "license": "UNLICENSED"
+}
