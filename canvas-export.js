@@ -142,7 +142,7 @@
 .wrap{width:${Wd}px;height:${Ht}px;position:relative;transform-origin:0 0}
 h1{position:absolute;left:${P}px;top:16px;margin:0;font-size:22px;font-weight:400}
 .t{position:absolute;border-radius:22px}.pl{position:absolute;display:flex;gap:4px}
-.p{height:26px;line-height:24px;padding:0 11px;border-radius:13px;border:1px solid #333;background:#1c1c1c;color:#bbb;font-size:13px;white-space:nowrap}.p.n{background:#ffc53d;border-color:#ffc53d;color:#222}
+.p{height:26px;line-height:24px;padding:0 11px;border-radius:13px;border:1px solid #333;background:#1c1c1c;color:#bbb;font-size:13px;white-space:nowrap}.p.n{background:#e5e1de;border-color:#e5e1de;color:#202092}
 .c{position:absolute;border-radius:10px;overflow:hidden;background:#262626;color:inherit;text-decoration:none}.c img{width:100%;height:100%;object-fit:cover;display:block}
 .c .tt{position:absolute;left:12px;top:12px;right:12px}.c .d{position:absolute;right:8px;bottom:8px;height:22px;line-height:22px;padding:0 9px;border-radius:11px;background:rgba(20,20,18,.78);font-size:12px}
 .c .s{position:absolute;left:8px;top:8px;padding:2px 8px;border-radius:6px;font-size:11px;background:#2b8a3e}.c .s.rejected{background:#e03131}
@@ -163,7 +163,7 @@ ${opts && opts.print ? `@page{size:${Wd > Ht ? 'landscape' : 'portrait'};margin:
     m.groups.forEach(g => {
       s += `<g><rect x="${x(g.x)}" y="${y(g.y)}" width="${g.w}" height="${g.h}" rx="22" fill="${g.tint}"/>`;
       let px = x(g.x);
-      g.pills.forEach((p, i) => { const w = Math.round(22 + p.length * 7.2); const name = i === 0 && g.user; s += `<rect x="${px}" y="${y(g.y) - 34}" width="${w}" height="26" rx="13" fill="${name ? '#ffc53d' : '#1c1c1c'}" stroke="${name ? '#ffc53d' : '#333333'}"/><text x="${px + 11}" y="${y(g.y) - 16}" ${font} font-size="13" fill="${name ? '#222222' : '#bbbbbb'}">${esc(p)}</text>`; px += w + 4; });
+      g.pills.forEach((p, i) => { const w = Math.round(22 + p.length * 7.2); const name = i === 0 && g.user; s += `<rect x="${px}" y="${y(g.y) - 34}" width="${w}" height="26" rx="13" fill="${name ? '#e5e1de' : '#1c1c1c'}" stroke="${name ? '#e5e1de' : '#333333'}"/><text x="${px + 11}" y="${y(g.y) - 16}" ${font} font-size="13" fill="${name ? '#202092' : '#bbbbbb'}">${esc(p)}</text>`; px += w + 4; });
       s += '</g>';
     });
     m.links.forEach(l => { const a = m.centre(l.a), bb = m.centre(l.b); if (a && bb) s += `<line x1="${x(a.x)}" y1="${y(a.y)}" x2="${x(bb.x)}" y2="${y(bb.y)}" stroke="${l.color}" stroke-width="2.5"${l.kind === 'related' ? ' stroke-dasharray="4 6"' : ''}/>`; });

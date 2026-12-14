@@ -309,6 +309,7 @@
           "children": [
             { "path": "SenapsoFont.swift", "target-membership": [ "Senapso/compile-sources" ] },
             { "path": "SenapsoLayout.swift", "target-membership": [ "Senapso/compile-sources" ] },
+            { "path": "SenapsoWordmark.swift", "target-membership": [ "Senapso/compile-sources" ] },
             { "path": "Theme.swift", "target-membership": [ "Senapso/compile-sources" ] },
           ],
         }, {

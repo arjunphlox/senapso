@@ -26,7 +26,7 @@ struct FirstRunWelcome: View {
     private var buttonHeight: CGFloat { SenapsoLayout.isPhone ? 44 : 36 }
 
     /// Option B on Scratch picks (Arjun, Dec 3 2026), on the accent: the whole window is the
-    /// theme's accent, with one centred column (the Senapso wordmark, the heading, the words,
+    /// theme's accent, with one centred column (the dotted Senapso wordmark, the heading, the words,
     /// the two buttons) in the accent's own ink, as the Cover's Senapso card draws it.
     var body: some View {
         // No ScrollView: its soft top edge drew a lighter strip under the window buttons.
@@ -56,21 +56,29 @@ struct FirstRunWelcome: View {
 
     private var ink: Color { theme.accentContrast }
     private var buttonWidth: CGFloat { SenapsoLayout.isPhone ? 300 : 280 }
+    private var wordmarkWidth: CGFloat { SenapsoLayout.isPhone ? 220 : 260 }
 
     private var welcome: some View {
         VStack(spacing: 0) {
-            Text("Senapso")
-                .font(.karst(size: SenapsoLayout.isPhone ? 56 : 64))
-                .tracking(-0.03 * 64)
-                .foregroundStyle(ink)
-                .padding(.bottom, 20)
+            // The dotted wordmark, as on the Senapso card (Arjun, Dec 14 2026). About as wide
+            // as the old 64pt Karst title (Claude assumed the width).
+            SenapsoWordmark()
+                .fill(ink)
+                .frame(width: wordmarkWidth, height: wordmarkWidth * SenapsoWordmark.aspect)
+                .padding(.bottom, 24)
+                .accessibilityElement()
+                .accessibilityLabel("Senapso")
                 .accessibilityAddTraits(.isHeader)
-            Text(waiting == nil ? "Welcome to Senapso" : "Your library is in iCloud Drive")
-                .font(.karst(size: SenapsoLayout.isPhone ? 24 : 26, weight: .medium))
-                .foregroundStyle(ink)
-                .padding(.bottom, 10)
+            // No "Welcome to Senapso" heading: the wordmark already says where you are
+            // (Arjun, Dec 14 2026). The line under it leads with the action.
+            if waiting != nil {
+                Text("Your library is in iCloud Drive")
+                    .font(.karst(size: SenapsoLayout.isPhone ? 24 : 26, weight: .medium))
+                    .foregroundStyle(ink)
+                    .padding(.bottom, 10)
+            }
             Text(waiting.map { "Your other device keeps it in \($0.place). Let this \(Self.deviceName) open it too." }
-                 ?? "Senapso keeps every save as a file in one folder you own. We’ll make it in iCloud Drive so your Mac, iPad and iPhone share it.")
+                 ?? "Make one folder for everything you save. Each save stays there as a file you own, in iCloud Drive, so your Mac, iPad and iPhone share it.")
                 .font(.karst(size: SenapsoLayout.isPhone ? 17 : 15))
                 .foregroundStyle(ink.opacity(0.75))
                 .multilineTextAlignment(.center)

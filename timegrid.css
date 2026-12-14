@@ -40,8 +40,8 @@ html:not(.view-calendar) #tg { display: none; }
 #tg.full .tg-hdr { border-radius: 0; }
 /* while a save or the Senapso card is open, everything else fades out */
 #tg.filled #tg-world .tg-card:not(.zoomed), #tg.fc #tg-world .tg-hdr { opacity: 0; pointer-events: none; }
-#tg.fc .tg-oh, #tg.fc .tg-otg { opacity: 0; }
-.tg-oh { transition: opacity .25s; }
+#tg.fc .tg-oh, #tg.fc .tg-otg, #tg.fc .tg-ocnt { opacity: 0; }
+.tg-oh, .tg-ocnt { transition: opacity .25s; }
 .tg-card { position: absolute; border-radius: 4px; overflow: hidden; background: var(--tg-card); cursor: pointer; transition: opacity .25s; contain: strict; }
 .tg-card img { display: block; width: 100%; height: 100%; object-fit: cover; -webkit-user-drag: none; pointer-events: none; transition: filter .18s; }
 @media (hover: hover) { .tg-card:hover img { filter: brightness(.175); } }
@@ -53,9 +53,10 @@ html:not(.view-calendar) #tg { display: none; }
 
 /* screen-space layer: crisp text at any zoom */
 #tg-ov { position: absolute; inset: 0; pointer-events: none; z-index: 2; overflow: hidden; }
-.tg-oh { position: absolute; left: 0; top: 0; color: var(--accent-contrast); font-weight: 400; letter-spacing: -.03em; line-height: .8; white-space: nowrap; transform-origin: 0 100%; }
-.tg-oh sup { letter-spacing: 0; color: color-mix(in srgb, var(--accent-contrast) 55%, transparent); vertical-align: top; position: relative; }
-.tg-otg { position: absolute; left: 0; top: 0; color: color-mix(in srgb, var(--accent-contrast) 55%, transparent); letter-spacing: -.01em; line-height: 1; white-space: nowrap; transition: opacity .4s; }
+/* Senapso card (Figma 135:93 / 135:108): dotted wordmark along the bottom, count + tagline on top, all in the accent's ink */
+.tg-oh { position: absolute; left: 0; top: 0; background: var(--accent-contrast); -webkit-mask: url(/icons/brand/senapso-wordmark.svg) 0 0 / 100% 100% no-repeat; mask: url(/icons/brand/senapso-wordmark.svg) 0 0 / 100% 100% no-repeat; }
+.tg-ocnt, .tg-otg { position: absolute; left: 0; top: 0; color: var(--accent-contrast); font-weight: 400; line-height: normal; white-space: nowrap; }
+.tg-otg { transition: opacity .4s; }
 .tg-otg.out { opacity: 0; }
 /* hover title: the grid card's .card-title-badge, at screen size */
 .tg-ot { position: absolute; left: 0; top: 0; font-size: .95rem; font-weight: 500; line-height: 1.3; color: #eeeeec; overflow: hidden; opacity: 0; margin-top: -4px; transition: opacity .18s ease-out, margin-top .18s ease-out; }

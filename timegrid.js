@@ -298,7 +298,7 @@
     root.innerHTML = `
       <div id="tg-stage" aria-label="Your saves as a calendar: one column per day, weeks in rows" tabindex="-1"><div id="tg-world"><div class="tg-hdr" data-hdr="1" role="button" tabindex="0" aria-label="Senapso"></div></div></div>
       <canvas id="tg-ink" aria-hidden="true"></canvas><canvas id="tg-lines" aria-hidden="true"></canvas>
-      <div id="tg-ov"><div class="tg-oh">Senapso<sup></sup></div><div class="tg-otg">${TAGS[0]}</div><div class="tg-ot"></div><div class="tg-groups"></div><div class="tg-pills"></div><div class="tg-cgs"></div></div>
+      <div id="tg-ov"><div class="tg-oh" role="img" aria-label="Senapso"></div><div class="tg-ocnt"></div><div class="tg-otg">${TAGS[0]}</div><div class="tg-ot"></div><div class="tg-groups"></div><div class="tg-pills"></div><div class="tg-cgs"></div></div>
       <div id="tg-top"><button id="tg-back" class="tg-tb" type="button" aria-label="Back to all saves" title="Back (Esc)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><button id="tg-label" type="button" aria-haspopup="menu" aria-expanded="false" title="Change view"><span class="ph"></span><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M2 3.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button id="tg-yr" type="button" aria-haspopup="menu" aria-expanded="false" hidden><span class="ph"></span><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M2 3.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
       <div id="tg-nav"><button id="tg-prev" class="tg-tb" type="button" aria-label="Older save" title="Older (←)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 6l-6 6 6 6"/></svg></button><button id="tg-next" class="tg-tb" type="button" aria-label="Newer save" title="Newer (→)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.5 6l6 6-6 6"/></svg></button></div>
       <div id="tg-tr"><button id="tg-exp" type="button" aria-label="Export what the canvas shows" title="Export" aria-haspopup="menu" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 14.5V3M8.5 6.5 12 3l3.5 3.5M8.5 9.5h-1A2.5 2.5 0 0 0 5 12v6.5A2.5 2.5 0 0 0 7.5 21h9a2.5 2.5 0 0 0 2.5-2.5V12a2.5 2.5 0 0 0-2.5-2.5h-1"/></svg></button></div>
@@ -486,24 +486,31 @@
   function drawOverlay() {
     drawGroups();
     // Senapso title + tagline, at screen size
-    const oh = ov.querySelector('.tg-oh'), otg = ov.querySelector('.tg-otg');
+    const oh = ov.querySelector('.tg-oh'), otg = ov.querySelector('.tg-otg'), ocnt = ov.querySelector('.tg-ocnt');
     if (L.senapso) {
       const [hx, hy] = toScreen(-L.HW / 2, -L.HH / 2), hs = cam.s;
-      const onH = hx < VW && hx + L.HW * hs > 0 && hy < VH && hy + L.HH * hs > 0;
+      const onH = hx < VW && hx + L.HW * hs > 0 && hy < VH && hy + L.HH * hs > 0 && L.HW * hs >= 24;
       oh.style.display = onH ? '' : 'none';
-      // Senapso card text in card units (200 across its longer side, so a tall phone card
-      // keeps the wide card's proportions): title 11, count 3, padding 4; the tagline
-      // shows once the title is 30 px, never under 11 px.
-      const u = hs * Math.max(1, L.HH / L.HW);
-      if (onH) {   // no count until every save is in (it would jump from 250 to the whole library)
-        oh.style.fontSize = (11 * u) + 'px';
-        const sup = oh.firstElementChild; sup.textContent = A().loading && A().loading() ? '' : L.count; sup.style.fontSize = (11 * u >= 30 ? Math.max(10, 3 * u) : 3 * u) + 'px'; sup.style.top = (-1 * u) + 'px'; sup.style.paddingLeft = (0.75 * u) + 'px';
-        oh.style.transform = `translate(${hx + 4 * u}px,${hy + L.HH * hs - 4 * u}px) translateY(-100%)`;
+      // Layout from Figma "Senapso Card" (135:93 / 135:108, Arjun Dec 14 2026): a 378 x 666
+      // card with 20 padding, the count top-left and the tagline top-right in Karst 16, the
+      // dotted wordmark across the bottom at the full inner width. In card units (200 across
+      // its longer side): padding 6, text 4.8. Count and tagline show once they are 11 px
+      // (Claude assumed: the old never-under-11 rule). No count until every save is in.
+      const u = hs * Math.max(1, L.HH / L.HW), pad = 6 * u, ww = L.HW * hs - 2 * pad;
+      if (onH) {
+        oh.style.width = ww + 'px'; oh.style.height = (ww * 49.28 / 338) + 'px';
+        oh.style.transform = `translate(${hx + pad}px,${hy + L.HH * hs - pad}px) translateY(-100%)`;
       }
-      const tgOn = onH && 11 * u >= 30;
-      otg.style.display = tgOn ? '' : 'none';
-      if (tgOn) { otg.style.fontSize = Math.max(11, 3 * u) + 'px'; otg.style.transform = `translate(${hx + L.HW * hs - 4 * u}px,${hy + L.HH * hs - 4 * u}px) translate(-100%,-100%)`; }
-    } else { oh.style.display = 'none'; otg.style.display = 'none'; }
+      const txtOn = onH && 4.8 * u >= 11;
+      otg.style.display = txtOn ? '' : 'none';
+      const n = A().loading && A().loading() ? '' : L.count;
+      ocnt.style.display = txtOn && n !== '' ? '' : 'none';
+      if (txtOn) {
+        otg.style.fontSize = ocnt.style.fontSize = (4.8 * u) + 'px';
+        otg.style.transform = `translate(${hx + L.HW * hs - pad}px,${hy + pad}px) translateX(-100%)`;
+        ocnt.textContent = n; ocnt.style.transform = `translate(${hx + pad}px,${hy + pad}px)`;
+      }
+    } else { oh.style.display = 'none'; otg.style.display = 'none'; ocnt.style.display = 'none'; }
     // domain pills on cards wide enough to hold one
     const zi = zoomed && zoomed.i >= 0 ? zoomed.i : null;
     rendered.forEach((r, i) => {
@@ -1903,7 +1910,7 @@
     const on = VIEW === 'con' && !zoomed && CON;
     cgEls.forEach(el => { el.style.display = 'none'; });
     if (zoomed || (!on && hovered == null)) return;
-    const css = getComputedStyle(root), accent = css.getPropertyValue('--accent').trim() || '#ffc53d', ink = css.getPropertyValue('--text').trim() || '#eee', F = frameBox();
+    const css = getComputedStyle(root), accent = css.getPropertyValue('--accent').trim() || '#e5e1de', ink = css.getPropertyValue('--text').trim() || '#eee', F = frameBox();
     const R = (x, y, w, h) => { const [a, b] = toScreen(x, y); return [a, b, w * cam.s, h * cam.s]; };
     if (on) CON.groups.forEach((g, i) => {
       const b = groupBox(g); if (!b) return;

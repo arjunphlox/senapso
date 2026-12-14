@@ -26,22 +26,24 @@ enum ThemeAppearancePreference {
 }
 
 enum AccentColor: String, CaseIterable, Codable {
+    /// The Senapso accent, first and default in both modes (Arjun, Dec 14 2026; see SenapsoBrand).
+    case senapso
     // Bright accents (dark mode picker)
     case amber, lime, yellow, grass, cyan, orange
     // Muted accents (light mode picker)
     case iris, violet, plum, indigo, teal, bronze
 
     /// Bright Radix step-9 accents shown in dark mode.
-    static let brightChoices: [AccentColor] = [.amber, .lime, .yellow, .grass, .cyan, .orange]
+    static let brightChoices: [AccentColor] = [.senapso, .amber, .lime, .yellow, .grass, .cyan, .orange]
     /// Muted/darker accents shown in light mode.
-    static let mutedChoices: [AccentColor] = [.iris, .violet, .plum, .indigo, .teal, .bronze]
+    static let mutedChoices: [AccentColor] = [.senapso, .iris, .violet, .plum, .indigo, .teal, .bronze]
 
     static func choices(for mode: ColorMode) -> [AccentColor] {
         mode == .dark ? brightChoices : mutedChoices
     }
 
     static func defaultAccent(for mode: ColorMode) -> AccentColor {
-        mode == .dark ? .amber : .iris
+        .senapso
     }
 
     /// Returns a valid accent for `mode`, falling back to that mode's default when stored is out-of-set.
@@ -64,6 +66,7 @@ enum AccentColor: String, CaseIterable, Codable {
     /// Fixed contrast text color for accent-9 backgrounds (do NOT derive from step-12).
     var contrastHex: String {
         switch self {
+        case .senapso: "#202092"   // dark mode's ink; AppTheme swaps it to sand in light mode
         case .lime:   "#37401c"
         case .amber:  "#4f3422"
         case .yellow: "#473b1f"
@@ -77,6 +80,22 @@ enum AccentColor: String, CaseIterable, Codable {
         case .teal:   "#ffffff"
         case .bronze: "#43302b"
         }
+    }
+}
+
+// MARK: - Senapso brand accent (Arjun, Dec 14 2026: Figma "Senapso Branding" 135:122)
+
+/// The Senapso Card's two colours: blue #202092 and sand #E5E1DE. The accent mirrors the
+/// card (Arjun picked "Mirror the card"): dark mode fills with sand and writes in blue, light
+/// mode fills with blue and writes in sand, since blue on the dark background reads at 1.5:1.
+enum SenapsoBrand {
+    static let blue = Color(hex: "#202092")
+    static let sand = Color(hex: "#E5E1DE")
+
+    /// One colour for every step (no Radix scale exists for it); a3 is 16% of it (Claude assumed).
+    static func palette(_ mode: ColorMode) -> RadixPalette {
+        let fill = mode == .dark ? sand : blue
+        return RadixPalette(steps: Array(repeating: fill, count: 12), a3: fill.opacity(0.16))
     }
 }
 
@@ -264,6 +283,7 @@ private enum Palettes {
 
     static func accent(_ accent: AccentColor, mode: ColorMode) -> RadixPalette {
         switch (accent, mode) {
+        case (.senapso, _):     SenapsoBrand.palette(mode)
         case (.lime,   .dark):  limeDark
         case (.lime,   .light): limeLight
         case (.amber,  .dark):  amberDark
@@ -298,7 +318,7 @@ struct AppTheme: Equatable {
     var mode: ColorMode
     var accent: AccentColor
 
-    init(mode: ColorMode = .dark, accent: AccentColor = .amber) {
+    init(mode: ColorMode = .dark, accent: AccentColor = .senapso) {
         self.mode = mode
         self.accent = accent
     }
@@ -320,7 +340,9 @@ struct AppTheme: Equatable {
     var accentColor:    Color { accentPalette[9] }
     var accentHover:    Color { accentPalette[10] }
     var accentSubtle:   Color { accentPalette.a3 }
-    var accentContrast: Color { Color(hex: accent.contrastHex) }
+    var accentContrast: Color {
+        accent == .senapso && mode == .light ? SenapsoBrand.sand : Color(hex: accent.contrastHex)
+    }
 
     var colorScheme: ColorScheme { mode == .dark ? .dark : .light }
 }

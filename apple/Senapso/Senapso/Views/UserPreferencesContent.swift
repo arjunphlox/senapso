@@ -8,7 +8,7 @@ import PhotosUI
 /// the web account, Sync, About and grid-columns sections are gone (Senapso web retires).
 struct UserPreferencesContent: View {
     @AppStorage(ThemeAppearancePreference.storageKey) private var rawMode: String = ThemeAppearancePreference.defaultMode
-    @AppStorage("theme.accent") private var rawAccent: String = AccentColor.amber.rawValue
+    @AppStorage("theme.accent") private var rawAccent: String = AccentColor.senapso.rawValue
 
     @Environment(\.appTheme) private var theme
     @Environment(\.colorScheme) private var systemScheme
