@@ -1,149 +1,66 @@
 {
-  "color-space-for-untagged-svg-colors" : "display-p3",
-  "fill" : {
-    "solid" : "srgb:1.00000,0.62353,0.03922,1.00000"
+  "color-space-for-untagged-svg-colors": "display-p3",
+  "fill": {
+    "solid": "srgb:1.00000,0.62353,0.03922,1.00000"
   },
-  "groups" : [
+  "groups": [
     {
-      "blur-material" : null,
-      "layers" : [
+      "blend-mode-specializations": [
         {
-          "blend-mode-specializations" : [
-            {
-              "appearance" : "tinted",
-              "value" : "normal"
-            }
-          ],
-          "fill-specializations" : [
-            {
-              "value" : "system-dark"
-            },
-            {
-              "appearance" : "dark",
-              "value" : "system-light"
-            },
-            {
-              "appearance" : "tinted",
-              "value" : "system-light"
-            }
-          ],
-          "glass" : false,
-          "image-name" : "Image.png",
-          "name" : "Image",
-          "position-specializations" : [
-            {
-              "value" : {
-                "scale" : 1,
-                "translation-in-points" : [
-                  -64,
-                  260
-                ]
-              }
-            },
-            {
-              "idiom" : "square",
-              "value" : {
-                "scale" : 1,
-                "translation-in-points" : [
-                  -40,
-                  260
-                ]
-              }
-            },
-            {
-              "idiom" : "watchOS",
-              "value" : {
-                "scale" : 0.9,
-                "translation-in-points" : [
-                  -40,
-                  237.015625
-                ]
-              }
-            }
-          ]
+          "value": "normal"
         },
         {
-          "fill-specializations" : [
+          "appearance": "tinted",
+          "value": "darken"
+        }
+      ],
+      "blur-material": null,
+      "layers": [
+        {
+          "blend-mode-specializations": [
             {
-              "value" : "system-dark"
-            },
-            {
-              "appearance" : "dark",
-              "value" : "system-light"
-            },
-            {
-              "appearance" : "tinted",
-              "value" : "system-light"
+              "appearance": "tinted",
+              "value": "normal"
             }
           ],
-          "glass" : false,
-          "image-name" : "Image 3.png",
-          "name" : "Image 3",
-          "position-specializations" : [
+          "fill-specializations": [
             {
-              "value" : {
-                "scale" : 1,
-                "translation-in-points" : [
-                  234,
-                  129
-                ]
+              "value": {
+                "solid": "srgb:0.12549,0.12549,0.57255,1.00000"
               }
             },
             {
-              "idiom" : "square",
-              "value" : {
-                "scale" : 1,
-                "translation-in-points" : [
-                  254,
-                  129
-                ]
+              "appearance": "dark",
+              "value": {
+                "solid": "srgb:0.25760,0.25760,0.92000,1.00000"
               }
             },
             {
-              "idiom" : "watchOS",
-              "value" : {
-                "scale" : 0.9,
-                "translation-in-points" : [
-                  224,
-                  119.11562500000002
-                ]
+              "appearance": "tinted",
+              "value": {
+                "solid": "srgb:0.12549,0.12549,0.57255,1.00000"
               }
             }
-          ]
-        }
-      ],
-      "shadow" : {
-        "kind" : "neutral",
-        "opacity" : 0.6
-      },
-      "translucency" : {
-        "enabled" : true,
-        "value" : 0.2
-      }
-    },
-    {
-      "blend-mode" : "normal",
-      "blur-material" : 0.5,
-      "layers" : [
-        {
-          "image-name" : "Image 5.png",
-          "name" : "Image 5",
-          "position-specializations" : [
+          ],
+          "glass": true,
+          "image-name": "senapso-mark-raw.svg",
+          "name": "senapso-mark-raw",
+          "position-specializations": [
             {
-              "idiom" : "square",
-              "value" : {
-                "scale" : 0.92,
-                "translation-in-points" : [
+              "idiom": "square",
+              "value": {
+                "scale": 5.4,
+                "translation-in-points": [
                   0,
                   0
                 ]
               }
             },
             {
-              "idiom" : "watchOS",
-              "value" : {
-                "scale" : 0.85,
-                "translation-in-points" : [
+              "idiom": "watchOS",
+              "value": {
+                "scale": 4.399999999999999,
+                "translation-in-points": [
                   0,
                   0
                 ]
@@ -152,25 +69,27 @@
           ]
         }
       ],
-      "refractivity" : {
-        "depth" : 0.0791796875,
-        "enabled" : false,
-        "strength" : 0.0065625
+      "lighting": "individual",
+      "refractivity": {
+        "depth": 0.32,
+        "enabled": false,
+        "strength": -0.6
       },
-      "shadow" : {
-        "kind" : "layer-color",
-        "opacity" : 0.6
+      "shadow": {
+        "kind": "none",
+        "opacity": 0.2
       },
-      "translucency" : {
-        "enabled" : true,
-        "value" : 1
+      "specular": true,
+      "translucency": {
+        "enabled": false,
+        "value": 0.7
       }
     }
   ],
-  "supported-platforms" : {
-    "circles" : [
+  "supported-platforms": {
+    "circles": [
       "watchOS"
     ],
-    "squares" : "shared"
+    "squares": "shared"
   }
 }
