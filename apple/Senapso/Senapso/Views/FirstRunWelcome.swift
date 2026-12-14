@@ -69,12 +69,16 @@ struct FirstRunWelcome: View {
                 .accessibilityElement()
                 .accessibilityLabel("Senapso")
                 .accessibilityAddTraits(.isHeader)
-            Text(waiting == nil ? "Welcome to Senapso" : "Your library is in iCloud Drive")
-                .font(.karst(size: SenapsoLayout.isPhone ? 24 : 26, weight: .medium))
-                .foregroundStyle(ink)
-                .padding(.bottom, 10)
+            // No "Welcome to Senapso" heading: the wordmark already says where you are
+            // (Arjun, Dec 14 2026). The line under it leads with the action.
+            if waiting != nil {
+                Text("Your library is in iCloud Drive")
+                    .font(.karst(size: SenapsoLayout.isPhone ? 24 : 26, weight: .medium))
+                    .foregroundStyle(ink)
+                    .padding(.bottom, 10)
+            }
             Text(waiting.map { "Your other device keeps it in \($0.place). Let this \(Self.deviceName) open it too." }
-                 ?? "Senapso keeps every save as a file in one folder you own. We’ll make it in iCloud Drive so your Mac, iPad and iPhone share it.")
+                 ?? "Make one folder for everything you save. Each save stays there as a file you own, in iCloud Drive, so your Mac, iPad and iPhone share it.")
                 .font(.karst(size: SenapsoLayout.isPhone ? 17 : 15))
                 .foregroundStyle(ink.opacity(0.75))
                 .multilineTextAlignment(.center)
