@@ -43,6 +43,7 @@ Moved out of `CLAUDE.md` on 2026-12-02 so it loads only when needed. The one-par
 
 ## Maintenance Scripts
 
+- `scripts/sync-health.sh [expected-count]` — after every install: rows vs distinct ids, rows iCloud hasn't got, unsent deletes, per device (iPad and iPhone stores via devicectl, the Mac through `Senapso -syncHealth`, which prints and quits). Exits 1 on doubled rows or devices that disagree. Query: `scripts/sync-health.sql`.
 - `scripts/testflight.sh <ios|macos> <archive|upload>` — Release archive with the released Xcode (/Applications/Xcode.app, refuses a beta) in a /tmp scratch folder; `archive` stops at a local export check, `upload` sends the build to App Store Connect. Never installs or launches.
 - `node scripts/convert-folder-v2.mjs --dir <folder> [--apply]` — one-time v1 → v2 folder conversion (trial by default; `--apply` keeps v1 in `.senapso-v1/`)
 
