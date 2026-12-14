@@ -853,3 +853,68 @@ struct LaunchDedupeTests {
         #expect(try ctx.fetch(FetchDescriptor<Item>()).map(\.title) == ["From iCloud"])
     }
 }
+
+/// A fresh device (Dec 14 2026): its library arrives from iCloud while the Senapso Library
+/// folder is read. iPhone and iPad both made items from their files just before iCloud
+/// brought the same items, so ids got two rows. Replays that order.
+@MainActor
+@Suite("Fresh device: iCloud and the folder make one row per item", .serialized)
+struct FreshDeviceReplayTests {
+    private func store() throws -> ModelContainer {
+        let schema = Schema([Item.self, ItemImage.self, Snippet.self, LocalAttachment.self])
+        let config = ModelConfiguration(schema: schema, isStoredInMemoryOnly: true, cloudKitDatabase: .none)
+        return try ModelContainer(for: schema, configurations: [config])
+    }
+
+    @Test("A file read while iCloud imports makes nothing; after the import it is skipped")
+    func folderReadDuringImport() throws {
+        ItemCreator.syncsWithICloudForTests = true
+        defer { ItemCreator.syncsWithICloudForTests = nil }
+        let container = try store()
+        let folder = ModelContext(container), cloud = ModelContext(container)
+        let ids = (0..<20).map { _ in UUID() }
+        let sources = FolderSources.shared
+        let event = UUID()
+
+        // iCloud starts bringing the library.
+        sources.noteCloudImport(event, ended: false)
+        #expect(sources.holdNewItems())
+        // The folder read reaches the files before iCloud reaches their items.
+        for id in ids {
+            #expect(ItemCreator.insertIfNew(id, in: folder) { Item(id: id, slug: "f-\(id)", title: "From the file") } == nil)
+        }
+        try folder.save()
+        // iCloud brings them.
+        for id in ids { cloud.insert(Item(id: id, slug: "c-\(id)", title: "From iCloud")) }
+        try cloud.save()
+        sources.noteCloudImport(event, ended: true)
+        #expect(!sources.holdNewItems())
+        // The held files are read again: every item is there already.
+        for id in ids {
+            #expect(ItemCreator.insertIfNew(id, in: folder) { Item(id: id, slug: "f-\(id)", title: "From the file") } == nil)
+        }
+        try folder.save()
+
+        let rows = try ModelContext(container).fetch(FetchDescriptor<Item>())
+        #expect(rows.count == ids.count)
+        #expect(Set(rows.map(\.id)).count == rows.count)
+        #expect(rows.allSatisfy { $0.title == "From iCloud" })
+    }
+
+    @Test("A file whose item iCloud never had is made once")
+    func newFileMadeOnce() throws {
+        ItemCreator.syncsWithICloudForTests = true
+        defer { ItemCreator.syncsWithICloudForTests = nil }
+        let container = try store()
+        let ctx = ModelContext(container)
+        let sources = FolderSources.shared
+        let event = UUID()
+        sources.noteCloudImport(event, ended: false)
+        sources.noteCloudImport(event, ended: true)
+        let id = UUID()
+        #expect(ItemCreator.insertIfNew(id, in: ctx) { Item(id: id, slug: "n", title: "New") } != nil)
+        #expect(ItemCreator.insertIfNew(id, in: ctx) { Item(id: id, slug: "n", title: "New") } == nil)
+        try ctx.save()
+        #expect(try ctx.fetchCount(FetchDescriptor<Item>()) == 1)
+    }
+}

@@ -26,7 +26,7 @@ extension FolderSources {
         // Only files that can change something are opened: edits to take, or items this
         // device doesn't have yet. On a folder's first read that skips almost every file.
         let have = haveIDs()
-        let hold = holdNewItems()
+        let hold = !ItemCreator.mayCreate(in: modelContainer!)
         var skip: [String] = []
         var held = 0
         let paths = list.compactMap { path, takeEdits -> String? in
@@ -96,7 +96,7 @@ extension FolderSources {
         var edited = 0, added = 0
         var repair: [UUID] = []
         var held = Set<String>()
-        let hold = holdNewItems()
+        let hold = !ItemCreator.mayCreate(in: container)
         // One fetch for the batch instead of one per file.
         let batchIDs = reads.compactMap { files[$0.path].flatMap { UUID(uuidString: $0.id) } }
         var have: [UUID: Item] = [:]
@@ -140,11 +140,15 @@ extension FolderSources {
                 log[key] = Written(folderID: id, path: read.path, modified: read.modified, size: read.size, extra: nil)
             } else if hold {
                 held.insert(read.path)   // stays unread: read again once iCloud's import ends
+            } else if ItemCreator.holds(itemID, in: db) {
+                // iCloud brought it since the batch's fetch: nothing to make.
+                continue
             } else if let made = FolderReader.itemFromFile(read.text, path: read.path, entities: entities, modified: read.modified) {
                 var values = (FolderReader.plain(.object(made.fields)) as? [String: Any]) ?? [:]
                 values["id"] = made.id
                 guard let row = SyncWire.Row(values) else { continue }
                 // Its pictures stay in the folder's media/: cards draw them from there.
+                // (`SyncWire.makeItem` inserts it; the checks above are `ItemCreator`'s.)
                 let (newItem, _) = SyncWire.makeItem(from: row, in: db, queueClassify: true)
                 have[itemID] = newItem
                 log[key] = Written(folderID: id, path: read.path, modified: read.modified, size: read.size, extra: nil)
@@ -217,6 +221,7 @@ extension FolderSources {
         guard heldNewItems, holdNewItems() == false else { return }
         heldNewItems = false
         for folder in folders { readChanged(folder.id) }
+        ingestAll()
     }
 
     /// A file that lists no pictures while this device has some lost its picture links
@@ -261,5 +266,46 @@ extension FolderSources {
         var wrote = 0
         for item in items where !holds(item.id) { if write(item) != nil { wrote += 1 } }
         return wrote
+    }
+}
+
+/// The one way a new item is made from a file or an import (Dec 14 2026). iCloud and the
+/// Senapso Library folder can both hold an item, and nothing in the store stops two rows
+/// with one id (iCloud sync allows no unique fields): iPhone and iPad each made items from
+/// their files just before iCloud brought the same items. So every maker asks here:
+/// - nothing is made while iCloud is bringing the library (`FolderSources.holdNewItems`);
+///   the caller keeps its file to read again when the import ends;
+/// - nothing is made for an id a row already holds, saved or not.
+/// Captures and shares make new ids and don't come here.
+@MainActor
+enum ItemCreator {
+    /// Whether new items can be made from files now. A store that doesn't sync with
+    /// iCloud (dev builds, tests, the scale check) has nothing to wait for.
+    static func mayCreate(in container: ModelContainer) -> Bool {
+        !syncsWithICloud(container) || !FolderSources.shared.holdNewItems()
+    }
+
+    static func syncsWithICloud(_ container: ModelContainer) -> Bool {
+        syncsWithICloudForTests ?? container.configurations.contains { $0.cloudKitContainerIdentifier != nil }
+    }
+
+    /// Lets a test replay an iCloud-synced store with an in-memory one.
+    static var syncsWithICloudForTests: Bool?
+
+    /// Whether a row holds `id` (pending inserts count).
+    static func holds(_ id: UUID, in context: ModelContext) -> Bool {
+        var one = FetchDescriptor<Item>(predicate: #Predicate { $0.id == id })
+        one.fetchLimit = 1
+        return ((try? context.fetchCount(one)) ?? 0) > 0
+    }
+
+    /// Inserts the item `make` builds when new items can be made and no row holds `id`.
+    /// Returns nil, inserting nothing, otherwise.
+    @discardableResult
+    static func insertIfNew(_ id: UUID, in context: ModelContext, make: () -> Item) -> Item? {
+        guard mayCreate(in: context.container), !holds(id, in: context) else { return nil }
+        let item = make()
+        context.insert(item)
+        return item
     }
 }
