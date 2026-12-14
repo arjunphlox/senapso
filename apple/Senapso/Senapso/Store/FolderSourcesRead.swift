@@ -26,12 +26,19 @@ extension FolderSources {
         // Only files that can change something are opened: edits to take, or items this
         // device doesn't have yet. On a folder's first read that skips almost every file.
         let have = haveIDs()
+        let hold = holdNewItems()
         var skip: [String] = []
+        var held = 0
         let paths = list.compactMap { path, takeEdits -> String? in
             guard let entry = indexes[id]?[path] else { skip.append(path); return nil }
-            if !takeEdits, have.contains(entry.id.lowercased()) { skip.append(path); return nil }
+            let had = have.contains(entry.id.lowercased())
+            if !takeEdits, had { skip.append(path); return nil }
+            // An item this device doesn't have yet waits while iCloud is still bringing the
+            // library: the file stays unread, so it is read once the import ends.
+            if !had, hold { held += 1; return nil }
             return path
         }
+        if held > 0 { heldNewItems = true; folderLog.notice("new items held while iCloud imports: \(held)") }
         if !skip.isEmpty {
             var left = list
             for p in skip { left[p] = nil }
@@ -88,6 +95,8 @@ extension FolderSources {
         var log = written
         var edited = 0, added = 0
         var repair: [UUID] = []
+        var held = Set<String>()
+        let hold = holdNewItems()
         // One fetch for the batch instead of one per file.
         let batchIDs = reads.compactMap { files[$0.path].flatMap { UUID(uuidString: $0.id) } }
         var have: [UUID: Item] = [:]
@@ -129,6 +138,8 @@ extension FolderSources {
                 }
                 // What the file holds is what Senapso has now: don't write it back.
                 log[key] = Written(folderID: id, path: read.path, modified: read.modified, size: read.size, extra: nil)
+            } else if hold {
+                held.insert(read.path)   // stays unread: read again once iCloud's import ends
             } else if let made = FolderReader.itemFromFile(read.text, path: read.path, entities: entities, modified: read.modified) {
                 var values = (FolderReader.plain(.object(made.fields)) as? [String: Any]) ?? [:]
                 values["id"] = made.id
@@ -143,7 +154,8 @@ extension FolderSources {
                 folderLog.notice("read new item \(read.path, privacy: .public)")
             }
         }
-        for path in asked { list[path] = nil }
+        for path in asked where !held.contains(path) { list[path] = nil }
+        if !held.isEmpty { heldNewItems = true }
         written = log
         if !repair.isEmpty {
             // Files that lost their picture links: this device has the pictures, so write them again.
@@ -163,6 +175,48 @@ extension FolderSources {
         Self.saveUnread(id, list)
         counts = (edited, added)
         if added > 0 { haveStale = true; refreshPlain() }   // files read in: their plain cards become items
+    }
+
+    /// Whether a folder read waits to make items from files (Dec 14 2026). A device whose
+    /// library is still arriving from iCloud (a fresh install, a new device, a big
+    /// catch-up) would otherwise make an item from its file just before iCloud brings the
+    /// same item: the iPad made 1,642 items that way and 897 ids got two rows, so the count
+    /// passed 7,900. It waits while an iCloud import runs, and after launch until the first
+    /// import ends (at most `firstImportWait` when none starts, e.g. iCloud is off).
+    func holdNewItems() -> Bool {
+        if !cloudImports.isEmpty { return true }
+        if cloudSettled { return false }
+        let waited = Date.now.timeIntervalSince(launchedAt)
+        if waited >= Self.firstImportWait { cloudSettled = true; return false }
+        if heldWait == nil {
+            heldWait = Task { [weak self] in
+                try? await Task.sleep(for: .seconds(Self.firstImportWait - waited + 1))
+                guard let self, !Task.isCancelled else { return }
+                self.heldWait = nil
+                self.readHeld()
+            }
+        }
+        return true
+    }
+
+    nonisolated static let firstImportWait: TimeInterval = 60
+
+    /// An iCloud import started or ended (`SeedData.watchCloudKitImports`). When the last
+    /// one ends, files held back meanwhile are read: most are items iCloud brought by now,
+    /// and the read skips those.
+    func noteCloudImport(_ event: UUID, ended: Bool) {
+        if ended { cloudImports.remove(event) } else { cloudImports.insert(event) }
+        guard ended, cloudImports.isEmpty else { return }
+        cloudSettled = true
+        heldWait?.cancel()
+        heldWait = nil
+        readHeld()
+    }
+
+    private func readHeld() {
+        guard heldNewItems, holdNewItems() == false else { return }
+        heldNewItems = false
+        for folder in folders { readChanged(folder.id) }
     }
 
     /// A file that lists no pictures while this device has some lost its picture links
