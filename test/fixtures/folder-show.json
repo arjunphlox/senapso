@@ -483,6 +483,68 @@
       }
     },
     {
+      "name": "a known file iCloud is downloading again is its item's card, not a plain one too",
+      "folders": [
+        {
+          "id": "f1",
+          "addedAt": 10
+        }
+      ],
+      "indexes": {
+        "f1": {
+          "files": {
+            "items/a.md": {
+              "id": "4c9f1824-45ad-4265-98a6-95b71f16338b"
+            },
+            "items/b.md": {
+              "id": "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee"
+            }
+          },
+          "broken": {
+            "items/b.md": {
+              "reason": "not-downloaded",
+              "modified": 1797097805
+            },
+            "items/y.md": {
+              "reason": "not-downloaded",
+              "modified": 0
+            }
+          }
+        }
+      },
+      "have": [
+        "4c9f1824-45ad-4265-98a6-95b71f16338b",
+        "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee"
+      ],
+      "expect": {
+        "items": [
+          {
+            "id": "4c9f1824-45ad-4265-98a6-95b71f16338b",
+            "folderId": "f1",
+            "path": "items/a.md",
+            "have": true
+          },
+          {
+            "id": "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee",
+            "folderId": "f1",
+            "path": "items/b.md",
+            "have": true
+          }
+        ],
+        "broken": [
+          {
+            "folderId": "f1",
+            "path": "items/y.md",
+            "reason": "not-downloaded",
+            "note": "Not downloaded yet",
+            "modified": 0
+          }
+        ],
+        "missing": [],
+        "count": 3
+      }
+    },
+    {
       "name": "people and places files are not cards",
       "folders": [
         {

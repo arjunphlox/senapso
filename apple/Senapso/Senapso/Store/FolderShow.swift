@@ -120,6 +120,10 @@ nonisolated enum FolderShow {
             }
             let bad = broken[f.id] ?? [:]
             for path in bad.keys.sorted() {
+                // A file already known by its last read (iCloud is downloading a newer copy)
+                // is its item's card: not a second, plain one (iPhone, Dec 14 2026: 432
+                // files counted twice and shown as plain cards in the last 7 days).
+                if list[path] != nil { continue }
                 let b = bad[path]!
                 let reason = notes[b.reason] != nil ? b.reason : "unreadable"
                 out.broken.append(ShownBroken(folderID: f.id, path: path, reason: reason, note: notes[reason]!, modified: b.modified))

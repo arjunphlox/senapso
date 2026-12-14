@@ -100,6 +100,9 @@ export function shown(folders, indexes, have = []) {
       byId.set(id, { id, folderId: f.id, path, have: haveSet.has(id) });
     }
     for (const path of Object.keys(ix.broken || {}).sort()) {
+      // A file already known by its last read (iCloud is downloading a newer copy) is its
+      // item's card: not a second, plain one (iPhone, Dec 14 2026: 432 counted twice).
+      if ((ix.files || {})[path]) continue;
       const b = ix.broken[path] || {};
       const reason = NOTES[b.reason] ? b.reason : 'unreadable';
       broken.push({ folderId: f.id, path, reason, note: NOTES[reason], modified: b.modified || 0 });

@@ -63,6 +63,10 @@ addSet('files Senapso can\'t read are counted as plain cards',
   [{ id: 'f1', addedAt: 10 }],
   { f1: { files: { 'items/a.md': { id: A } }, broken: { 'items/x.md': { reason: 'no-id', modified: 1795867200 }, 'items/y.md': { reason: 'not-downloaded', modified: 0 }, 'items/z.md': { reason: 'something-new' } } } },
   [A]);
+addSet('a known file iCloud is downloading again is its item\'s card, not a plain one too',
+  [{ id: 'f1', addedAt: 10 }],
+  { f1: { files: { 'items/a.md': { id: A }, 'items/b.md': { id: B } }, broken: { 'items/b.md': { reason: 'not-downloaded', modified: 1797097805 }, 'items/y.md': { reason: 'not-downloaded', modified: 0 } } } },
+  [A, B]);
 addSet('people and places files are not cards',
   [{ id: 'f1', addedAt: 10 }],
   { f1: { files: { 'people/kometa.md': { id: 'person-kometa' }, 'places/berlin.md': { id: 'place-berlin' }, 'items/a.md': { id: A } } } },

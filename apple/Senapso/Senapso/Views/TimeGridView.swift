@@ -3185,8 +3185,10 @@ extension TimeGridView {
     private func conAddThisWeek() {
         guard var con = store.con else { return }
         let (ty, tw) = TimeGridDates.isoWeek(.now)
-        var list = items.filter { let w = TimeGridDates.isoWeek($0.addedAt); return w.year == ty && w.week == tw }
-        if list.count < 6 { let since = Date.now.addingTimeInterval(-7 * 86_400); list = items.filter { $0.addedAt >= since } }
+        // Plain cards (files not read yet) are dated by the file, not saved this week.
+        let saves = items.filter { FolderSources.shared.plain(for: $0.id) == nil }
+        var list = saves.filter { let w = TimeGridDates.isoWeek($0.addedAt); return w.year == ty && w.week == tw }
+        if list.count < 6 { let since = Date.now.addingTimeInterval(-7 * 86_400); list = saves.filter { $0.addedAt >= since } }
         list = Array(list.filter { con.pos[$0.slug] == nil }.sorted { $0.addedAt > $1.addedAt }.prefix(60))
         guard !list.isEmpty else { store.notice = "This week's saves are all here"; return }
         var avoid = [calLayout.headerRect.insetBy(dx: -40, dy: -40)]
