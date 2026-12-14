@@ -26,7 +26,7 @@ struct FirstRunWelcome: View {
     private var buttonHeight: CGFloat { SenapsoLayout.isPhone ? 44 : 36 }
 
     /// Option B on Scratch picks (Arjun, Dec 3 2026), on the accent: the whole window is the
-    /// theme's accent, with one centred column (the Senapso wordmark, the heading, the words,
+    /// theme's accent, with one centred column (the dotted Senapso wordmark, the heading, the words,
     /// the two buttons) in the accent's own ink, as the Cover's Senapso card draws it.
     var body: some View {
         // No ScrollView: its soft top edge drew a lighter strip under the window buttons.
@@ -56,14 +56,18 @@ struct FirstRunWelcome: View {
 
     private var ink: Color { theme.accentContrast }
     private var buttonWidth: CGFloat { SenapsoLayout.isPhone ? 300 : 280 }
+    private var wordmarkWidth: CGFloat { SenapsoLayout.isPhone ? 220 : 260 }
 
     private var welcome: some View {
         VStack(spacing: 0) {
-            Text("Senapso")
-                .font(.karst(size: SenapsoLayout.isPhone ? 56 : 64))
-                .tracking(-0.03 * 64)
-                .foregroundStyle(ink)
-                .padding(.bottom, 20)
+            // The dotted wordmark, as on the Senapso card (Arjun, Dec 14 2026). About as wide
+            // as the old 64pt Karst title (Claude assumed the width).
+            SenapsoWordmark()
+                .fill(ink)
+                .frame(width: wordmarkWidth, height: wordmarkWidth * SenapsoWordmark.aspect)
+                .padding(.bottom, 24)
+                .accessibilityElement()
+                .accessibilityLabel("Senapso")
                 .accessibilityAddTraits(.isHeader)
             Text(waiting == nil ? "Welcome to Senapso" : "Your library is in iCloud Drive")
                 .font(.karst(size: SenapsoLayout.isPhone ? 24 : 26, weight: .medium))
