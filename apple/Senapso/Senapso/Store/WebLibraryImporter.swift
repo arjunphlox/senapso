@@ -72,6 +72,10 @@ final class WebLibraryImporter {
     /// Writes the export's rows and settles what the URL and labels decide. No network.
     func run(fileURL: URL, context: ModelContext, limit: Int? = nil) async {
         guard !isRunning else { return }
+        guard ItemCreator.mayCreate(in: context.container) else {
+            phase = .failed("iCloud is still bringing your library. Try again once it's done.")
+            return
+        }
         cancelled = false
         imported = 0; skipped = 0; total = 0
         phase = .importing
@@ -100,7 +104,7 @@ final class WebLibraryImporter {
                 skipped += 1
                 continue
             }
-            let item = makeItem(record, id: id, context: context)
+            guard let item = makeItem(record, id: id, context: context) else { skipped += 1; continue }
             queueCovers(record.images ?? [], for: item, baseURL: baseURL, context: context)
             existingIDs.insert(id)
             if let url = record.sourceURL { existingURLs.insert(url) }
@@ -503,7 +507,7 @@ final class WebLibraryImporter {
 
     // MARK: - Mapping
 
-    private func makeItem(_ r: Export.Record, id: UUID, context: ModelContext) -> Item {
+    private func makeItem(_ r: Export.Record, id: UUID, context: ModelContext) -> Item? {
         let item = Item(
             id: id,
             slug: r.slug ?? id.uuidString.lowercased(),
@@ -521,7 +525,7 @@ final class WebLibraryImporter {
             enrichmentStatus: r.sourceURL != nil ? Self.awaitingClassifyStatus : "candidates_done",
             kind: ItemKind.link.rawValue
         )
-        context.insert(item)
+        guard ItemCreator.insertIfNew(id, in: context, make: { item }) != nil else { return nil }
 
         var seen = Set<String>()
         var tags: [ItemTag] = []

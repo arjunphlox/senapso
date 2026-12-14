@@ -31,6 +31,9 @@ extension FolderSources {
         if ingesting.contains(id) { ingestAgain.insert(id); return }
         let stale = (found[id] ?? [:]).filter { $0.value.stale == true }.map(\.key)
         guard !stale.isEmpty else { return }
+        // Items made from these files get ids from their paths and links, the same on every
+        // device: not while iCloud may still be bringing them (`ItemCreator`).
+        guard let container = modelContainer, ItemCreator.mayCreate(in: container) else { heldNewItems = true; return }
         ingesting.insert(id)
         Task.detached(priority: .utility) {
             let reads = Self.readFiles(root: root, paths: stale)
@@ -218,7 +221,7 @@ extension FolderSources {
                         summary: nil, bodyMarkdown: nil, status: "active", needsReview: false,
                         addedAt: parse.date(from: n.addedAt) ?? .now,
                         enrichmentStatus: "done", kind: n.kind, metadataJSON: n.metadataJSON)
-        context.insert(item)
+        guard ItemCreator.insertIfNew(n.id, in: context, make: { item }) != nil else { return }
         item.tags = [ItemTag(name: n.kind, category: "format", weight: FolderIngest.noteTagWeight)]
     }
 
@@ -229,7 +232,7 @@ extension FolderSources {
                         summary: nil, bodyMarkdown: n.body, status: "active", needsReview: false,
                         addedAt: parse.date(from: n.addedAt) ?? .now,
                         enrichmentStatus: "text_done", kind: "")
-        context.insert(item)
+        guard ItemCreator.insertIfNew(n.id, in: context, make: { item }) != nil else { return }
         item.tags = [ItemTag(name: "note", category: "format", weight: FolderIngest.noteTagWeight)]
             + n.subjects.map { ItemTag(name: $0, category: "subject", weight: FolderIngest.noteTagWeight) }
     }
@@ -241,7 +244,7 @@ extension FolderSources {
                         summary: n.summary, bodyMarkdown: n.body, status: "active", needsReview: false,
                         addedAt: parse.date(from: n.addedAt) ?? .now,
                         enrichmentStatus: PageSorter.unsortedStatus, kind: "link")
-        context.insert(item)
+        guard ItemCreator.insertIfNew(n.id, in: context, make: { item }) != nil else { return }
         item.tags = n.tags.map { ItemTag(name: $0, category: "subject", weight: FolderIngest.tagWeight) }
     }
 }
