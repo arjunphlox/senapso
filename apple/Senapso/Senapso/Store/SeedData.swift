@@ -105,8 +105,10 @@ enum SeedData {
             forName: NSPersistentCloudKitContainer.eventChangedNotification, object: nil, queue: .main
         ) { note in
             guard let event = note.userInfo?[NSPersistentCloudKitContainer.eventNotificationUserInfoKey]
-                    as? NSPersistentCloudKitContainer.Event,
-                  event.type == .import, event.endDate != nil, event.succeeded else { return }
+                    as? NSPersistentCloudKitContainer.Event, event.type == .import else { return }
+            let ended = event.endDate != nil
+            MainActor.assumeIsolated { FolderSources.shared.noteCloudImport(event.identifier, ended: ended) }
+            guard ended, event.succeeded else { return }
             MainActor.assumeIsolated {
                 importCheck?.cancel()
                 importCheck = Task {
@@ -262,14 +264,21 @@ enum SeedData {
         return deleted
     }
 
-    /// Rows that share one id: the fullest stays (cover, then latest edit), the rest go.
+    /// Rows that share one id: the oldest edit stays (then the one with a cover), the rest go.
     /// Their files are untouched: the folder observer skips a delete while the id lives on.
+    /// The second row is one a folder read made while iCloud was bringing the first, stamped
+    /// with the time of the read: keeping it deleted the row iCloud holds, so every other
+    /// device lost the item and got it back as a new one (iPad, Dec 14 2026: 897 pairs, the
+    /// newer row always won). The oldest is the one iCloud already has, on every device.
     static func collapseDuplicateIDs(in context: ModelContext, items: [Item]) -> Int {
         var byID: [UUID: [Item]] = [:]
         for item in items { byID[item.id, default: []].append(item) }
         var deleted = 0
         for (_, group) in byID where group.count > 1 {
-            let keeper = group.max(by: { canonicalScore($0, expectedURL: nil) < canonicalScore($1, expectedURL: nil) })!
+            let keeper = group.min(by: { a, b in
+                if a.updatedAt != b.updatedAt { return a.updatedAt < b.updatedAt }
+                return a.hasRenderableCover && !b.hasRenderableCover
+            })!
             for item in group where item.persistentModelID != keeper.persistentModelID {
                 context.delete(item)
                 deleted += 1

@@ -100,6 +100,13 @@ final class FolderSources {
     /// Folders whose changed Senapso files are being read now, and ones to read again after.
     var reading = Set<UUID>()
     var readAgain = Set<UUID>()
+    /// iCloud imports running now, whether one has ended since launch, and whether a read
+    /// held back a new item's file meanwhile (`holdNewItems`).
+    @ObservationIgnored var cloudImports = Set<UUID>()
+    @ObservationIgnored var cloudSettled = false
+    @ObservationIgnored var heldNewItems = false
+    @ObservationIgnored var heldWait: Task<Void, Never>?
+    @ObservationIgnored let launchedAt = Date.now
     /// Copies whose edits couldn't be merged into the item's main file (the main file
     /// refused the write): their edits are taken straight from the copy ("folderID|path").
     var takeFromCopy = Set<String>()

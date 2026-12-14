@@ -832,4 +832,24 @@ struct LaunchDedupeTests {
         #expect(try ctx.fetchCount(FetchDescriptor<Item>(predicate: #Predicate { $0.id == shared })) == 1)
         #expect(!SeedData.hasDuplicateSlugs(container))
     }
+
+    @Test("Of two rows with one id, the older stays (the one iCloud already has)")
+    func doubledIDKeepsOlder() throws {
+        let schema = Schema([Item.self, ItemImage.self, Snippet.self, LocalAttachment.self])
+        let config = ModelConfiguration(schema: schema, isStoredInMemoryOnly: true, cloudKitDatabase: .none)
+        let container = try ModelContainer(for: schema, configurations: [config])
+        let ctx = container.mainContext
+        let shared = UUID()
+        let synced = Item(id: shared, slug: "a", title: "From iCloud")
+        synced.updatedAt = Date(timeIntervalSince1970: 1_000_000)
+        let fromFile = Item(id: shared, slug: "a", title: "From the file")
+        fromFile.updatedAt = Date(timeIntervalSince1970: 2_000_000)
+        ctx.insert(fromFile)
+        ctx.insert(synced)
+        try ctx.save()
+        let deleted = SeedData.collapseDuplicateIDs(in: ctx, items: try ctx.fetch(FetchDescriptor<Item>()))
+        try ctx.save()
+        #expect(deleted == 1)
+        #expect(try ctx.fetch(FetchDescriptor<Item>()).map(\.title) == ["From iCloud"])
+    }
 }
