@@ -1,6 +1,9 @@
 import SwiftUI
 import SwiftData
 import Security
+#if os(macOS)
+import SQLite3
+#endif
 
 #if os(macOS)
 import AppKit
@@ -19,6 +22,10 @@ struct SenapsoApp: App {
     let container: ModelContainer
 
     init() {
+        #if os(macOS)
+        // `scripts/sync-health.sh`: the shell can't open the sandbox, so the app prints.
+        if ProcessInfo.processInfo.arguments.contains("-syncHealth") { SyncHealth.printAndQuit() }
+        #endif
         _ = LaunchClock.start
         SenapsoFont.registerBundledKarstFonts()
         Self.applyScreenshotLaunchFixtures()
@@ -233,6 +240,46 @@ final class SenapsoAppDelegate: NSObject, UIApplicationDelegate {
     ) -> Bool {
         if !AppIdentity.isDev { application.registerForRemoteNotifications() }
         return true
+    }
+}
+#endif
+
+#if os(macOS)
+/// Prints this Mac's sync health and quits (`Senapso -syncHealth`, Dec 14 2026): rows,
+/// distinct ids, rows iCloud hasn't got, deletes not sent, records waiting to be deleted,
+/// last change. Reads the store read-only before anything opens it, so it is safe while
+/// the app runs. Same query as `scripts/sync-health.sql`.
+enum SyncHealth {
+    static let query = """
+    SELECT (SELECT count(*) FROM ZITEM), (SELECT count(DISTINCT ZID) FROM ZITEM),
+      (SELECT count(*) FROM ZITEM i LEFT JOIN ANSCKRECORDMETADATA m
+         ON m.ZENTITYPK = i.Z_PK AND m.ZENTITYID = i.Z_ENT WHERE m.Z_PK IS NULL),
+      (SELECT count(*) FROM ANSCKRECORDMETADATA m LEFT JOIN ZITEM i ON m.ZENTITYPK = i.Z_PK
+         WHERE m.ZENTITYID = (SELECT Z_ENT FROM Z_PRIMARYKEY WHERE Z_NAME = 'Item') AND i.Z_PK IS NULL),
+      (SELECT count(*) FROM ANSCKRECORDMETADATA WHERE ZNEEDSCLOUDDELETE = 1),
+      (SELECT datetime(max(ZTIMESTAMP) + 978307200, 'unixepoch') FROM ATRANSACTION)
+    """
+
+    static func printAndQuit() -> Never {
+        guard let group = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: SenapsoStore.appGroupID) else {
+            print("no app group container"); exit(1)
+        }
+        let path = group.appending(path: "Library/Application Support/default.store").path
+        var db: OpaquePointer?
+        guard sqlite3_open_v2(path, &db, SQLITE_OPEN_READONLY, nil) == SQLITE_OK else {
+            print("could not open \(path)"); exit(1)
+        }
+        defer { sqlite3_close(db) }
+        var stmt: OpaquePointer?
+        guard sqlite3_prepare_v2(db, query, -1, &stmt, nil) == SQLITE_OK, sqlite3_step(stmt) == SQLITE_ROW else {
+            print("query failed: \(String(cString: sqlite3_errmsg(db)))"); exit(1)
+        }
+        let cols = (0..<6).map { i -> String in
+            sqlite3_column_text(stmt, Int32(i)).map { String(cString: $0) } ?? ""
+        }
+        sqlite3_finalize(stmt)
+        print(cols.joined(separator: "|"))
+        exit(0)
     }
 }
 #endif
