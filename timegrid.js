@@ -1638,7 +1638,8 @@
     return out;
   }
   function thisWeek() {
-    const all = App.items(), [ty, tw] = isoWeekYear(today());
+    // Plain cards (files not read yet) are dated by the file, not saved this week.
+    const all = App.items().filter(it => !it.plain), [ty, tw] = isoWeekYear(today());
     let list = all.filter(it => { const [y, w] = isoWeekYear(new Date(it.added_at)); return y === ty && w === tw; });
     if (list.length < 6) { const since = Date.now() - 7 * DAY; list = all.filter(it => Date.parse(it.added_at) >= since); }
     return list.slice(0, 60).sort((a, b) => Date.parse(b.added_at) - Date.parse(a.added_at));

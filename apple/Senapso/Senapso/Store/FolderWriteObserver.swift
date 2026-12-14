@@ -14,8 +14,12 @@ final class FolderWriteObserver {
     static let shared = FolderWriteObserver()
     private static let tokenKey = "senapso.folderWrites.token"
     private static let sinceKey = "senapso.folderWrites.since"
-    /// Fields whose change alone is not an edit.
-    nonisolated private static let notEdits: Set<String> = ["last_opened_at", "open_count"]
+    /// Fields whose change alone is not an edit. `enrichment_status` alone is the background
+    /// queue moving an item on (awaiting_ai → awaiting_open): bookkeeping, not content. On
+    /// Dec 14 2026 one Mac launch moved 4,490 items that way and rewrote all their files,
+    /// which iCloud then pushed to the iPhone to read again (heat, a 28 s launch). The file
+    /// takes the new value with the item's next real edit.
+    nonisolated private static let notEdits: Set<String> = ["last_opened_at", "open_count", "enrichment_status"]
 
     private var container: ModelContainer?
     private var debounce: Task<Void, Never>?
