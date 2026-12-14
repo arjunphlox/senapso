@@ -2437,7 +2437,7 @@
       schedule();
     }).observe(els.stage);
     window.addEventListener('resize', () => { stageBox = null; });
-    new MutationObserver(() => { readTheme(); schedule(true); }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+    new MutationObserver(() => { readTheme(); schedule(true); }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'data-accent'] });
 
     // The grid re-rendered (search, filters, new saves): follow it.
     // Only when the set of items actually changed, not on every grid reflow.
