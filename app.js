@@ -176,15 +176,16 @@
   // Mirrors the Mac's Theme.swift: mode is System / Light / Dark (System follows
   // the OS), and each mode has its own six accents: bright ones in dark, muted
   // ones in light. One accent is stored; when it isn't in the current mode's
-  // set, that mode's default shows (amber in dark, iris in light).
+  // set, that mode's default shows: the Senapso accent, first in both (Dec 14 2026).
   const ThemeManager = {
     STORAGE_KEY: 'senapso.theme',
-    defaults: { mode: 'dark', accent: 'amber' },
+    defaults: { mode: 'dark', accent: 'senapso' },
     ACCENTS: {
-      dark: ['amber', 'lime', 'yellow', 'grass', 'cyan', 'orange'],
-      light: ['iris', 'violet', 'plum', 'indigo', 'teal', 'bronze'],
+      dark: ['senapso', 'amber', 'lime', 'yellow', 'grass', 'cyan', 'orange'],
+      light: ['senapso', 'iris', 'violet', 'plum', 'indigo', 'teal', 'bronze'],
     },
-    // Picker dots: step 9 of each accent (the same in both modes).
+    // Picker dots: step 9 of each accent (the same in both modes); Senapso's is its fill.
+    swatch(a, mode) { return a === 'senapso' ? (mode === 'light' ? '#202092' : '#e5e1de') : this.SWATCH[a]; },
     SWATCH: {
       amber: '#ffc53d', lime: '#bdee63', yellow: '#ffe629', grass: '#46a758', cyan: '#00a2c7', orange: '#f76b15',
       iris: '#5b5bd6', violet: '#6e56cf', plum: '#ab4aba', indigo: '#3e63dd', teal: '#12a594', bronze: '#a18072',
@@ -194,7 +195,11 @@
     load() {
       try {
         const raw = localStorage.getItem(this.STORAGE_KEY);
-        return raw ? { ...this.defaults, ...JSON.parse(raw) } : { ...this.defaults };
+        const p = raw ? { ...this.defaults, ...JSON.parse(raw) } : { ...this.defaults };
+        // Once (Dec 14 2026): the switch to the Senapso accent moves everyone onto it
+        // (index.html's first-paint script does the same); the picker keeps the rest.
+        if (p.av !== 2) { p.accent = 'senapso'; p.av = 2; if (raw) this.save(p); }
+        return p;
       } catch { return { ...this.defaults }; }
     },
 
@@ -3984,7 +3989,7 @@
         const current = ThemeManager.resolvedAccent(p);
         $swatches.innerHTML = ThemeManager.ACCENTS[ThemeManager.resolvedMode(p)].map(a => {
           const label = a.charAt(0).toUpperCase() + a.slice(1);
-          return `<button class="accent-swatch${a === current ? ' active' : ''}" data-accent="${a}" type="button" style="background:${ThemeManager.SWATCH[a]}" aria-label="${label} accent" aria-pressed="${a === current}" title="${label}"></button>`;
+          return `<button class="accent-swatch${a === current ? ' active' : ''}" data-accent="${a}" type="button" style="background:${ThemeManager.swatch(a, ThemeManager.resolvedMode(p))}" aria-label="${label} accent" aria-pressed="${a === current}" title="${label}"></button>`;
         }).join('');
       }
     };

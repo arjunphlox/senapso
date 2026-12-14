@@ -138,17 +138,27 @@ struct SenapsoTests {
         }
     }
 
-    @Test("Default theme is dark / amber per BUILD_SPEC")
-    func defaultThemeIsAmbigua() {
+    @Test("Default theme is dark / Senapso accent")
+    func defaultThemeIsSenapso() {
         let t = AppTheme()
         #expect(t.mode == .dark)
-        #expect(t.accent == .amber)
+        #expect(t.accent == .senapso)
+    }
+
+    @Test("Senapso accent mirrors the card: sand on dark, blue on light (Figma 135:122)")
+    func senapsoAccentMirrorsCard() {
+        let dark = AppTheme(mode: .dark), light = AppTheme(mode: .light)
+        #expect(dark.accentColor == SenapsoBrand.sand)
+        #expect(dark.accentContrast == SenapsoBrand.blue)
+        #expect(light.accentColor == SenapsoBrand.blue)
+        #expect(light.accentContrast == SenapsoBrand.sand)
     }
 
     @Test("AccentColor resolves to mode-appropriate default when stored accent is out-of-set")
     func accentColorModeResolution() {
-        #expect(AccentColor.resolved(storedRawValue: "iris", for: .dark) == .amber)
-        #expect(AccentColor.resolved(storedRawValue: "lime", for: .light) == .iris)
+        #expect(AccentColor.resolved(storedRawValue: "iris", for: .dark) == .senapso)
+        #expect(AccentColor.resolved(storedRawValue: "lime", for: .light) == .senapso)
+        #expect(AccentColor.resolved(storedRawValue: "senapso", for: .light) == .senapso)
         #expect(AccentColor.resolved(storedRawValue: "cyan", for: .dark) == .cyan)
         #expect(AccentColor.resolved(storedRawValue: "teal", for: .light) == .teal)
     }
@@ -157,8 +167,9 @@ struct SenapsoTests {
     func accentChoicesByMode() {
         #expect(AccentColor.choices(for: .dark) == AccentColor.brightChoices)
         #expect(AccentColor.choices(for: .light) == AccentColor.mutedChoices)
-        #expect(AccentColor.choices(for: .dark).count == 6)
-        #expect(AccentColor.choices(for: .light).count == 6)
+        #expect(AccentColor.choices(for: .dark).count == 7)
+        #expect(AccentColor.choices(for: .light).count == 7)
+        #expect(AccentColor.choices(for: .dark).first == .senapso)
     }
 
     @Test("AppTheme reconstructed from raw strings matches original")

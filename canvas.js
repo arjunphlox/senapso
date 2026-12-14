@@ -124,11 +124,11 @@
   let camSet = false;             // the camera has been placed once this session
   let spaceDown = false;
   let lastBlocks = false;
-  let theme = { text: '#eee', card: '#333', accent: '#ffc53d' };
+  let theme = { text: '#eee', card: '#333', accent: '#e5e1de' };
   const noteSize = new Map();     // note id -> { w, h }, measured after notes render
   function readTheme() {
     const css = getComputedStyle(document.documentElement);
-    theme = { text: css.getPropertyValue('--text').trim() || '#eee', card: css.getPropertyValue('--card-bg').trim() || '#333', accent: css.getPropertyValue('--accent').trim() || '#ffc53d' };
+    theme = { text: css.getPropertyValue('--text').trim() || '#eee', card: css.getPropertyValue('--card-bg').trim() || '#333', accent: css.getPropertyValue('--accent').trim() || '#e5e1de' };
   }
 
   const esc = (s) => App.esc(String(s == null ? '' : s));
@@ -890,7 +890,10 @@
   // screen space (renderFams), so they stay one size at every zoom.
   function renderStatic() {
     const b = senapsoBox, n = App.items().length;
-    els.static.innerHTML = `<div class="lc-senapso" aria-hidden="true" style="left:${b.x}px;top:${b.y}px;width:${b.w}px;height:${b.h}px"><span class="lc-st-t">Senapso<sup>${n.toLocaleString()}</sup></span><span class="lc-st-g">Think in constellations</span></div><div class="lc-notes"></div>`;
+    // Figma "Senapso Card" (135:93): padding 3% and text 2.4% of the card's longer side,
+    // count top-left, tagline top-right, the dotted wordmark across the bottom.
+    const L = Math.max(b.w, b.h), pad = 0.03 * L;
+    els.static.innerHTML = `<div class="lc-senapso" aria-hidden="true" style="left:${b.x}px;top:${b.y}px;width:${b.w}px;height:${b.h}px;padding:${pad}px;font-size:${0.024 * L}px"><span class="lc-st-n">${n}</span><span class="lc-st-g">Think in constellations</span><span class="lc-st-w"></span></div><div class="lc-notes"></div>`;
     els.notes = els.static.querySelector('.lc-notes');
     renderNotes();
   }
@@ -2434,7 +2437,7 @@
       schedule();
     }).observe(els.stage);
     window.addEventListener('resize', () => { stageBox = null; });
-    new MutationObserver(() => { readTheme(); schedule(true); }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'data-accent'] });
+    new MutationObserver(() => { readTheme(); schedule(true); }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
 
     // The grid re-rendered (search, filters, new saves): follow it.
     // Only when the set of items actually changed, not on every grid reflow.

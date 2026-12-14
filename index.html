@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="dark" data-accent="amber">
+<html lang="en" data-theme="dark" data-accent="senapso">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
@@ -7,7 +7,7 @@
   <script>
     /* Paint the stored theme before first paint. Mirrors ThemeManager in app.js:
        "system" follows the OS; each mode has its own accent set. */
-    (function(){try{var t=JSON.parse(localStorage.getItem('senapso.theme'))||{};var m=t.mode==='light'||t.mode==='dark'?t.mode:(t.mode==='system'&&window.matchMedia&&!matchMedia('(prefers-color-scheme: dark)').matches?'light':'dark');var s={dark:['amber','lime','yellow','grass','cyan','orange'],light:['iris','violet','plum','indigo','teal','bronze']}[m];var a=s.indexOf(t.accent)>=0?t.accent:s[0];document.documentElement.setAttribute('data-theme',m);document.documentElement.setAttribute('data-accent',a);}catch(e){}try{if(!/[?&]grid=old\b/.test(location.search)&&localStorage.getItem('senapso.oldGrid')!=='1')document.documentElement.classList.add('view-calendar');}catch(e){}})();
+    (function(){try{var t=JSON.parse(localStorage.getItem('senapso.theme'))||{};var m=t.mode==='light'||t.mode==='dark'?t.mode:(t.mode==='system'&&window.matchMedia&&!matchMedia('(prefers-color-scheme: dark)').matches?'light':'dark');var s={dark:['senapso','amber','lime','yellow','grass','cyan','orange'],light:['senapso','iris','violet','plum','indigo','teal','bronze']}[m];var a=t.av===2&&s.indexOf(t.accent)>=0?t.accent:s[0];document.documentElement.setAttribute('data-theme',m);document.documentElement.setAttribute('data-accent',a);}catch(e){}try{if(!/[?&]grid=old\b/.test(location.search)&&localStorage.getItem('senapso.oldGrid')!=='1')document.documentElement.classList.add('view-calendar');}catch(e){}})();
   </script>
   <script>
     /* GSAP-fallback gate: when arriving from login on a browser that doesn't
@@ -73,7 +73,7 @@
       </div>
       <div class="settings-theme-row">
         <span class="settings-theme-label">Accent</span>
-        <!-- Filled by app.js: the current mode's six accents, as on the Mac. -->
+        <!-- Filled by app.js: the current mode's accents (Senapso first), as on the Mac. -->
         <div class="accent-swatches" id="accent-swatches"></div>
       </div>
     </fieldset>

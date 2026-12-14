@@ -1130,21 +1130,21 @@ struct TimeGridView: View {
         // draw at the text system's smallest size, bigger than the card, over the saves.
         guard r.width >= 24 else { return }
         let ink = theme.accentContrast
-        // Card units, same as web: 200 across the card's longer side (a tall iPhone card keeps
-        // the wide card's proportions); title 11, count 3, padding 4. The tagline shows once
-        // the title is 30pt, never under 11pt.
+        // Layout from Figma "Senapso Card" (135:93 / 135:108, Arjun Dec 14 2026): a 378 x 666
+        // card with 20 padding, the count top-left and the tagline top-right in Karst 16, the
+        // dotted wordmark across the bottom at the full inner width. Card units as on the web:
+        // 200 across the card's longer side, so padding 6 and text 4.8. The count and tagline
+        // show once they are 11pt (Claude assumed: the old never-under-11 rule).
         let u = k * max(1, layout.headerRect.height / max(1, layout.headerRect.width))
-        let title = ctx.resolve(Text("Senapso").font(.karst(size: 11 * u)).tracking(-0.03 * 11 * u).foregroundStyle(ink))
-        let ts = title.measure(in: CGSize(width: CGFloat.infinity, height: .infinity))
-        let base = CGPoint(x: r.minX + 4 * u, y: r.maxY - 4 * u + ts.height * 0.12)
-        ctx.draw(title, at: base, anchor: .bottomLeading)
-        let count = ctx.resolve(Text("\(libraryCount)").font(.karst(size: 11 * u >= 30 ? max(10, 3 * u) : 3 * u)).foregroundStyle(ink.opacity(0.55)))
-        ctx.draw(count, at: CGPoint(x: base.x + ts.width + 0.75 * u, y: base.y - ts.height * 0.82), anchor: .topLeading)
-        if 11 * u >= 30 {
-            let tag = ctx.resolve(Text(Self.taglines[tagIndex % Self.taglines.count])
-                .font(.karst(size: max(11, 3 * u))).foregroundStyle(ink.opacity(0.55)))
-            ctx.draw(tag, at: CGPoint(x: r.maxX - 4 * u, y: r.maxY - 4 * u), anchor: .bottomTrailing)
-        }
+        let pad = 6 * u
+        let wordW = r.width - 2 * pad, wordH = wordW * SenapsoWordmark.aspect
+        ctx.fill(SenapsoWordmark().path(in: CGRect(x: r.minX + pad, y: r.maxY - pad - wordH, width: wordW, height: wordH)), with: .color(ink))
+        let size = 4.8 * u
+        guard size >= 11 else { return }
+        let count = ctx.resolve(Text("\(libraryCount)").font(.karst(size: size)).foregroundStyle(ink))
+        ctx.draw(count, at: CGPoint(x: r.minX + pad, y: r.minY + pad), anchor: .topLeading)
+        let tag = ctx.resolve(Text(Self.taglines[tagIndex % Self.taglines.count]).font(.karst(size: size)).foregroundStyle(ink))
+        ctx.draw(tag, at: CGPoint(x: r.maxX - pad, y: r.minY + pad), anchor: .topTrailing)
     }
 
     // MARK: - Top bar: Folders, the view pill, then the pill the view needs

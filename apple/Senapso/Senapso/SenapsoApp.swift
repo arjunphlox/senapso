@@ -120,7 +120,10 @@ private struct RootView: View {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.modelContext) private var context
     @AppStorage(ThemeAppearancePreference.storageKey) private var rawMode: String = ThemeAppearancePreference.defaultMode
-    @AppStorage("theme.accent") private var rawAccent: String = AccentColor.amber.rawValue
+    @AppStorage("theme.accent") private var rawAccent: String = AccentColor.senapso.rawValue
+    /// Once (Dec 14 2026): the switch to the Senapso accent moves every device onto it;
+    /// the picker still offers the other accents afterwards.
+    @AppStorage("theme.accent.senapsoMoved") private var accentMoved = false
 
     let container: ModelContainer
     private let enrichmentCoordinator = EnrichmentCoordinator()
@@ -145,7 +148,10 @@ private struct RootView: View {
             .environment(\.enrichmentCoordinator, enrichmentCoordinator)
             .environment(UserProfileStore.shared)
             .preferredColorScheme(ThemeAppearancePreference.preferredColorScheme(rawMode: rawMode, theme: theme))
-            .onAppear { LaunchClock.mark("first_view") }
+            .onAppear {
+                LaunchClock.mark("first_view")
+                if !accentMoved { rawAccent = AccentColor.senapso.rawValue; accentMoved = true }
+            }
             .onOpenURL { url in
                 // senapso:// links come from the widgets; anything else is a file to import.
                 if WidgetLinks.shared.handle(url) { return }

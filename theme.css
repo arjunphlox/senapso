@@ -1,5 +1,5 @@
 /* === Senapso Theme — Radix Colors integration === */
-/* Scales: Sand (neutral) + the 12 Mac accents — light & dark modes */
+/* Scales: Sand (neutral) + the 12 Mac accents — light & dark modes (Senapso accent: section B) */
 
 /* -------------------------------------------------------
    A. Radix raw scale values (copied from @radix-ui/colors)
@@ -118,6 +118,12 @@
    bright accents and light mode the six muted ones (app.js ThemeManager keeps the
    stored accent in the current mode's set); every pair is defined so a stale
    choice still paints. */
+/* Senapso accent, first and default in both modes (Arjun, Dec 14 2026; Figma "Senapso
+   Branding" 135:122, same as Theme.swift SenapsoBrand). It mirrors the Senapso card: dark
+   mode fills with sand #e5e1de and writes in blue #202092; light mode fills with blue and
+   writes in sand. Hover = the fill, subtle = 16% of it (Claude assumed; no Figma value). */
+[data-theme="dark"][data-accent="senapso"] { --accent: #e5e1de; --accent-hover: #e5e1de; --accent-subtle: #e5e1de29; --accent-contrast: #202092; }
+[data-theme="light"][data-accent="senapso"] { --accent: #202092; --accent-hover: #202092; --accent-subtle: #20209229; --accent-contrast: #e5e1de; }
 [data-accent="amber"] { --accent-contrast: #4f3422; }
 [data-theme="dark"][data-accent="amber"] { --accent: #ffc53d; --accent-hover: #ffd60a; --accent-subtle: #fa820022; }
 [data-theme="light"][data-accent="amber"] { --accent: #ffc53d; --accent-hover: #ffba18; --accent-subtle: #ffde003d; }

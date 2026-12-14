@@ -1,5 +1,7 @@
 # Senapso design tokens (exact)
 
+> **Dec 14 2026: the accents below are retired.** Senapso has one accent from Arjun's Figma ("Senapso Branding" 135:122): blue `#202092` and sand `#E5E1DE`. It mirrors the Senapso card: dark mode `accent` = sand, `accentContrast` = blue; light mode `accent` = blue, `accentContrast` = sand. `accentHover` = `accent`, `accentSubtle` = 16% of `accent` (assumed, no Figma value). Code: `Theme.swift` `SenapsoBrand`, web `theme.css`. The sand scale below still holds.
+
 Port these verbatim into the native theme system. Values are the Radix Colors used by the web app. Each accent + the neutral "sand" scale has a light and a dark palette (steps 1-12, plus an alpha step `a3`). The accent's **step 9** is the primary `--accent`.
 
 Default theme: **mode = dark, accent = amber**.

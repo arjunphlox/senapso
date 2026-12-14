@@ -3290,23 +3290,17 @@ html.is-dragging-in, html.is-dragging-in * { cursor: grabbing !important; user-s
 }
 html:not(.view-canvas) .grid-container .card.on-canvas .card-visual-area::after { display: none; }
 
-/* The Senapso card at the centre of Constellation (world units, like the
-   calendar's: title 5.5% of the width, count and tagline 1.5%, inset 2%). */
+/* The Senapso card at the centre of Constellation: the same card as the calendar's
+   (Figma 135:93 / 135:108), sized in canvas.js from the card's longer side. */
 .lc-senapso {
-  position: absolute; border-radius: 8px; background: var(--accent); pointer-events: none;
-  color: var(--accent-contrast); overflow: hidden;
+  position: absolute; box-sizing: border-box; border-radius: 8px; background: var(--accent); pointer-events: none;
+  color: var(--accent-contrast); overflow: hidden; display: flex; flex-wrap: wrap; justify-content: space-between; align-content: space-between;
+  line-height: normal; white-space: nowrap;
 }
-.lc-st-t {
-  position: absolute; left: 11px; bottom: 11px; font-size: 31px; line-height: .8;
-  letter-spacing: -.03em; white-space: nowrap;
-}
-.lc-st-t sup {
-  position: relative; top: -3px; padding-left: 2px; font-size: 8.5px; letter-spacing: 0; vertical-align: top;
-  color: color-mix(in srgb, var(--accent-contrast) 55%, transparent);
-}
-.lc-st-g {
-  position: absolute; right: 11px; bottom: 11px; font-size: 8.5px; line-height: 1; white-space: nowrap;
-  color: color-mix(in srgb, var(--accent-contrast) 55%, transparent);
+.lc-st-w {
+  flex: 0 0 100%; aspect-ratio: 338 / 49.28; background: currentColor;
+  -webkit-mask: url(/icons/brand/senapso-wordmark.svg) 0 0 / 100% 100% no-repeat;
+  mask: url(/icons/brand/senapso-wordmark.svg) 0 0 / 100% 100% no-repeat;
 }
 
 /* Empty canvas */
@@ -3699,6 +3693,8 @@ html.is-selecting .toast { bottom: calc(var(--gap-bottom, 16px) + 60px); }
 /* Grid part 1: no folder added yet, or the folders hold no items. */
 .folders-empty-note { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 5; max-width: 360px; text-align: center; font-size: 0.8rem; color: var(--text-dim); pointer-events: none; }
 .folders-empty-note[hidden] { display: none; }
+/* Over the Cover's Senapso card it takes the card's ink (grey on the blue card read at 3:1). */
+html:has(#tg.filled) .folders-empty-note { color: var(--accent-contrast); }
 
 /* A light picture with see-through parts (a white logo on nothing) sits on the dark
    card backdrop (option A, 2026-12-06; app.js needsBackdrop). */
