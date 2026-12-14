@@ -11,7 +11,7 @@
         },
         {
           "appearance": "tinted",
-          "value": "darken"
+          "value": "normal"
         }
       ],
       "blur-material": null,
@@ -38,7 +38,7 @@
             {
               "appearance": "tinted",
               "value": {
-                "solid": "srgb:0.12549,0.12549,0.57255,1.00000"
+                "solid": "srgb:1.00000,1.00000,1.00000,1.00000"
               }
             }
           ],
