@@ -370,6 +370,11 @@ final class FolderSources {
             folders[i].scannedAt = Date()
             status[id] = .ready
             folderLog.notice("read \(self.folders[i].name, privacy: .public): \(files.count) files, \(toRead.count) to read, \(changed.count) moved or new")
+            // The header count's parts (cards = items + plain cards), so a count that looks
+            // wrong can be checked from the log (Dec 14 2026: Mac 7,979 vs 7,900 saves).
+            let parts = shownNow()
+            let reasons = Dictionary(grouping: parts.broken, by: \.reason).map { "\($0.key) \($0.value.count)" }.sorted().joined(separator: ", ")
+            folderLog.notice("shown: \(parts.items.count) items, \(parts.broken.count) plain of \(bad.count) broken (\(reasons, privacy: .public)); e.g. \(parts.broken.prefix(3).map(\.path).joined(separator: " | "), privacy: .public)")
             Self.saveIndex(id, files)
             persist()
             haveStale = true
@@ -456,7 +461,9 @@ final class FolderSources {
         }
         lookup = out
         FolderCovers.shared.replace(covers)
-        held = Set(shownNow().items.map(\.id))
+        let shown = shownNow()
+        held = Set(shown.items.map(\.id))
+        plainCount = shown.broken.count
         refreshPlain()
     }
 
@@ -516,7 +523,11 @@ final class FolderSources {
 
     /// The header count: the cards shown (the one rule). Items with a file, read in or not,
     /// plus files Senapso can't read.
-    var shownCount: Int { held.count + broken.values.reduce(0) { $0 + $1.count } }
+    var shownCount: Int { held.count + plainCount }
+    /// Plain cards the one rule shows: not every broken file (a known file iCloud is
+    /// downloading again is its item's card). Summing the raw broken lists put the Mac's
+    /// count 79 over on Dec 14 2026.
+    private(set) var plainCount = 0
 
     /// The one rule (`FolderShow`, twin of the web's folder-show.js) over every added folder's
     /// last read, reachable right now or not (as the web does). `have`: item ids this device's
