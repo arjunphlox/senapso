@@ -1,3 +1,4 @@
+import CoreData
 import Foundation
 import SwiftData
 
@@ -80,20 +81,44 @@ enum SeedData {
         }
     }
 
+    /// A slug or an id held by two rows. Both are removed by the pass, so a hit doesn't
+    /// come back at the next launch (Dec 11 2026: when same-id pairs were kept, one pair
+    /// woke the pass at every launch for nothing).
     nonisolated static func hasDuplicateSlugs(_ container: ModelContainer) -> Bool {
         let ctx = ModelContext(container)
         var slugsOnly = FetchDescriptor<Item>()
         slugsOnly.propertiesToFetch = [\.slug, \.id]
-        // Only a slug held by two different ids is something the pass removes. Two rows
-        // with the same slug AND id are left as they are (the pass keeps both), so they
-        // must not wake it: on the Mac one such pair ran it on the main thread at every
-        // launch, a 265 ms hang that deleted nothing (Dec 11 2026).
-        var first: [String: UUID] = [:]
+        var slugs = Set<String>(), ids = Set<UUID>()
         for item in (try? ctx.fetch(slugsOnly)) ?? [] {
-            if let had = first[item.slug] { if had != item.id { return true } } else { first[item.slug] = item.id }
+            if !slugs.insert(item.slug).inserted || !ids.insert(item.id).inserted { return true }
         }
         return false
     }
+
+    /// Same check after each CloudKit import, while the app runs: a device whose library is
+    /// still arriving from iCloud can read an item from its folder file just before the
+    /// same item arrives (iPhone, Dec 14 2026: 78 pairs on a fresh install).
+    static func watchCloudKitImports(_ container: ModelContainer) {
+        guard !watchingImports else { return }
+        watchingImports = true
+        NotificationCenter.default.addObserver(
+            forName: NSPersistentCloudKitContainer.eventChangedNotification, object: nil, queue: .main
+        ) { note in
+            guard let event = note.userInfo?[NSPersistentCloudKitContainer.eventNotificationUserInfoKey]
+                    as? NSPersistentCloudKitContainer.Event,
+                  event.type == .import, event.endDate != nil, event.succeeded else { return }
+            MainActor.assumeIsolated {
+                importCheck?.cancel()
+                importCheck = Task {
+                    try? await Task.sleep(for: .seconds(5))
+                    guard !Task.isCancelled else { return }
+                    checkDuplicateSlugsInBackground(container)
+                }
+            }
+        }
+    }
+    private static var watchingImports = false
+    private static var importCheck: Task<Void, Never>?
 
     /// Launch pass for the real iCloud-synced library. Runs before any view renders,
     /// so no card is on screen while a row is deleted. The demo catalog is never
@@ -109,16 +134,20 @@ enum SeedData {
             // every item in full here held the white launch screen on an iPad with ~8,000
             // items (Dec 6 2026).
             var slugsOnly = FetchDescriptor<Item>()
-            slugsOnly.propertiesToFetch = [\.slug]
+            slugsOnly.propertiesToFetch = [\.slug, \.id]
             var seen = Set<String>(), twice = Set<String>()
-            for item in (try? context.fetch(slugsOnly)) ?? [] where !seen.insert(item.slug).inserted { twice.insert(item.slug) }
-            guard !twice.isEmpty else {
+            var seenIDs = Set<UUID>(), twiceIDs = Set<UUID>()
+            for item in (try? context.fetch(slugsOnly)) ?? [] {
+                if !seen.insert(item.slug).inserted { twice.insert(item.slug) }
+                if !seenIDs.insert(item.id).inserted { twiceIDs.insert(item.id) }
+            }
+            guard !twice.isEmpty || !twiceIDs.isEmpty else {
                 let result = DedupeResult(countBefore: countBefore, countAfter: countBefore)
                 logDedupeResult(result)
                 return result
             }
-            let held = Array(twice)
-            items = (try? context.fetch(FetchDescriptor<Item>(predicate: #Predicate { held.contains($0.slug) }))) ?? []
+            let held = Array(twice), heldIDs = Array(twiceIDs)
+            items = (try? context.fetch(FetchDescriptor<Item>(predicate: #Predicate { held.contains($0.slug) || heldIDs.contains($0.id) }))) ?? []
         } else {
             guard let all = try? context.fetch(FetchDescriptor<Item>()) else {
                 return DedupeResult(countBefore: countBefore, countAfter: countBefore)
@@ -146,6 +175,9 @@ enum SeedData {
 
         // CloudKit can deliver the same item twice from two devices.
         deleted += collapseDuplicateSlugs(in: context, items: remaining, catalogURLs: catalogURLs)
+        // Or one item twice under its one id (read from its file while iCloud was still
+        // bringing it): one row stays.
+        deleted += collapseDuplicateIDs(in: context, items: remaining.filter { !$0.isDeleted })
 
         // One-time: titles and descriptions older imports left with HTML entities
         // (&amp;, &#39;, &amp;#x27;) read as plain text from now on.
@@ -223,6 +255,22 @@ enum SeedData {
         for (slug, group) in bySlug where group.count > 1 {
             let keeper = pickCanonicalItem(from: group, slug: slug, catalogURLs: catalogURLs)
             for item in group where item.id != keeper.id {
+                context.delete(item)
+                deleted += 1
+            }
+        }
+        return deleted
+    }
+
+    /// Rows that share one id: the fullest stays (cover, then latest edit), the rest go.
+    /// Their files are untouched: the folder observer skips a delete while the id lives on.
+    static func collapseDuplicateIDs(in context: ModelContext, items: [Item]) -> Int {
+        var byID: [UUID: [Item]] = [:]
+        for item in items { byID[item.id, default: []].append(item) }
+        var deleted = 0
+        for (_, group) in byID where group.count > 1 {
+            let keeper = group.max(by: { canonicalScore($0, expectedURL: nil) < canonicalScore($1, expectedURL: nil) })!
+            for item in group where item.persistentModelID != keeper.persistentModelID {
                 context.delete(item)
                 deleted += 1
             }

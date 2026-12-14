@@ -810,4 +810,26 @@ struct LaunchDedupeTests {
         let slugs = try ctx.fetch(FetchDescriptor<Item>()).map(\.slug).sorted()
         #expect(slugs == ["a", "b"])
     }
+
+    @Test("Two rows with one id (read from a file while iCloud brought it) become one")
+    func doubledID() throws {
+        let schema = Schema([Item.self, ItemImage.self, Snippet.self, LocalAttachment.self])
+        let config = ModelConfiguration(schema: schema, isStoredInMemoryOnly: true, cloudKitDatabase: .none)
+        let container = try ModelContainer(for: schema, configurations: [config])
+        let ctx = container.mainContext
+        let keys = ["senapso.demoSeedsRemoved.v1", "senapso.entitiesDecoded.v1"]
+        let before = keys.map { UserDefaults.standard.object(forKey: $0) }
+        defer { for (k, v) in zip(keys, before) { UserDefaults.standard.set(v, forKey: k) } }
+        for k in keys { UserDefaults.standard.set(true, forKey: k) }
+        let shared = UUID()
+        ctx.insert(Item(id: shared, slug: "a", title: "A"))
+        ctx.insert(Item(id: shared, slug: "a", title: "A"))
+        ctx.insert(Item(slug: "b", title: "B"))
+        try ctx.save()
+        #expect(SeedData.hasDuplicateSlugs(container))
+        let result = SeedData.prepareSyncedStore(in: ctx)
+        #expect(result.countAfter == 2)
+        #expect(try ctx.fetchCount(FetchDescriptor<Item>(predicate: #Predicate { $0.id == shared })) == 1)
+        #expect(!SeedData.hasDuplicateSlugs(container))
+    }
 }

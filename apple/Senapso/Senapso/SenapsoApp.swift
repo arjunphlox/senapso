@@ -57,6 +57,7 @@ struct SenapsoApp: App {
         } else {
             SeedData.prepareSyncedStore(in: container.mainContext)
         }
+        SeedData.watchCloudKitImports(container)
         LaunchClock.mark("dedupe")
         _ = SyncChildTracking.install
         _ = CoverImageCache.watchMemoryPressure

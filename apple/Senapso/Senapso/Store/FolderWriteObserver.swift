@@ -119,6 +119,11 @@ final class FolderWriteObserver {
             for (id, kind) in changes {
                 switch kind {
                 case .deleted:
+                    // A duplicate row removed while the item lives on (launch pass,
+                    // `collapseDuplicateIDs`): its file stays where it is.
+                    var alive = FetchDescriptor<Item>(predicate: #Predicate { $0.id == id })
+                    alive.fetchLimit = 1
+                    if ((try? context.fetchCount(alive)) ?? 0) > 0 { continue }
                     sources.trash(itemID: id)
                 case .changed:
                     var d = FetchDescriptor<Item>(predicate: #Predicate { $0.id == id })
