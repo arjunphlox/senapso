@@ -55,7 +55,10 @@ struct ContentView: View {
         return true
     }
 
-    /// Screenshot runs: `-screenshotFirstRun` shows the welcome whatever folders are added.
+    @AppStorage(Onboarding.activeKey) private var onboardingActive = false
+
+    /// Screenshot runs: `-screenshotFirstRun` shows onboarding whatever folders are added
+    /// (`-onboarding.step N` picks the step).
     private static var firstRunShot: Bool {
         #if DEBUG
         return ProcessInfo.processInfo.arguments.contains("-screenshotFirstRun")
@@ -65,7 +68,7 @@ struct ContentView: View {
     }
 
     /// Why the grid is empty when the folders hold nothing. (No folder at all shows the
-    /// full-screen `FirstRunWelcome` instead of the grid.)
+    /// split-screen `OnboardingView` instead of the grid.)
     @ViewBuilder private var folderEmptyNote: some View {
         if FolderSources.showsOnlyFolders, shownItems.isEmpty {
             let waiting = folderSources.sharedAwaitingAccess.first
@@ -102,9 +105,11 @@ struct ContentView: View {
 
     var body: some View {
         Group {
-            // No folder yet: a folder is required, so the welcome is all there is (first run).
-            if FolderSources.showsOnlyFolders && folderSources.folders.isEmpty || Self.firstRunShot {
-                FirstRunWelcome()
+            // No folder yet: a folder is required, so onboarding is all there is (first run).
+            // It stays up through its last steps after the folder is added, and comes back
+            // from the view menu's "Show the steps again".
+            if FolderSources.showsOnlyFolders && folderSources.folders.isEmpty || onboardingActive || Self.firstRunShot {
+                OnboardingView()
             } else if isRegular {
                 regularLayout
             } else {

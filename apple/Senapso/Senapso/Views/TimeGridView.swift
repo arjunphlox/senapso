@@ -1210,6 +1210,8 @@ struct TimeGridView: View {
                 }
             }
             if layout.isConstellation { conMenu() }
+            // Onboarding comes back from here (Arjun, Dec 15 2026).
+            Section { Button("Show the steps again") { Onboarding.reopen() } }
         } label: {
             glassPill(HStack(spacing: 6) {
                 Text(cover ? "Cover" : labelMain.isEmpty ? store.showName : labelMain)
