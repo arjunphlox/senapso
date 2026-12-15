@@ -51,6 +51,8 @@ struct OnboardingView: View {
     /// The library's count when "Try it" opened: one more means the first save landed.
     @State private var countAtTry: Int?
     @State private var panelHeight: CGFloat = 0
+    /// Keyboard focus starts on Next (Mac showed it on Skip or Back, the first button).
+    @Namespace private var focusSpace
 
     /// Senapso Dev makes its own test library on the device, never the real one (Dec 6 2026).
     static let folderName = AppIdentity.isDev ? "Senapso Dev Library" : "Senapso Library"
@@ -323,10 +325,14 @@ struct OnboardingView: View {
             if !(stacked && current == 1 && !hasFolder) {
                 Button(current == Onboarding.steps - 1 ? "Start" : "Next") { next() }
                     .buttonStyle(OnboardingPill(kind: .filled))
+                    .modifier(OnboardingDefaultFocus(space: focusSpace))
                     .disabled(current == 1 && !hasFolder)
                     .keyboardShortcut(.defaultAction)
             }
         }
+        #if os(macOS)
+        .focusScope(focusSpace)
+        #endif
     }
 
     private func go(_ s: Int) {
@@ -501,6 +507,18 @@ private struct OnboardingPill: ButtonStyle {
             .overlay { if kind == .outline { Capsule().stroke(theme.border, lineWidth: 1) } }
             .contentShape(Capsule())
             .opacity(!enabled ? 0.4 : configuration.isPressed ? 0.75 : 1)
+    }
+}
+
+/// Mac: keyboard focus starts on Next.
+private struct OnboardingDefaultFocus: ViewModifier {
+    let space: Namespace.ID
+    func body(content: Content) -> some View {
+        #if os(macOS)
+        content.prefersDefaultFocus(in: space)
+        #else
+        content
+        #endif
     }
 }
 

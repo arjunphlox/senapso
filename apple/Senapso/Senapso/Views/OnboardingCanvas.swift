@@ -45,7 +45,8 @@ struct OnboardingCanvas: View {
                         .opacity(i < shown ? 1 : 0)
                         .scaleEffect(i < shown ? 1 : 0.9)
                 }
-                OnboardingSenapsoCard(count: step == 0 ? count : step == 2 ? count : libraryCount,
+                // The demo steps (1, 3, 5) count the demo saves; 2 and 4 count the real library.
+                OnboardingSenapsoCard(count: step == 1 || step == 3 ? libraryCount : count,
                                       waiting: step == 3 && !firstSave,
                                       targeted: dropTargeted)
                     .frame(width: card.width, height: card.height)
@@ -90,7 +91,7 @@ struct OnboardingCanvas: View {
             if reduceMotion { zoom = 0.5; shown = all; count = all; return }
             loop = Task { @MainActor in await saveLoop() }
         case 3: animate(0.9) { zoom = 0.85; shown = 0 }
-        default: animate(1.2) { zoom = 0.5; shown = all }
+        default: animate(1.2) { zoom = 0.5; shown = all; count = all }
         }
     }
 
