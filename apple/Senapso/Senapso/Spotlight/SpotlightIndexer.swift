@@ -14,7 +14,7 @@ import Security
 ///
 /// The library is what the app read from the folder, so the index follows the folder and
 /// never writes back. Only saves that changed since the last pass are indexed again (a
-/// stamp per save: `updatedAt` and `imagesChangedAt`), in batches of 40 with a pause
+/// stamp per save: `updatedAt` and `imagesChangedAt`), in batches of 20 with a pause
 /// between, on a background context off the main thread, so the grid never waits on it.
 /// Saves gone from the library leave the index in the same pass. Saved views are few and
 /// are indexed whole whenever their list changes.
@@ -28,7 +28,7 @@ final class SpotlightIndexer {
 
     nonisolated static let indexName = "Senapso"
     nonisolated static let scaleIndexName = "SenapsoScaleCheck"
-    nonisolated static let batchSize = 40
+    nonisolated static let batchSize = 20
     nonisolated static let pause: Duration = .milliseconds(250)
     /// Bump to index every save again (a new field in `SaveEntity`, say).
     nonisolated static let version = 1
@@ -211,8 +211,12 @@ final class SpotlightIndexer {
             d.relationshipKeyPathsForPrefetching = [\.images]
             let items = (try? batch.fetch(d)) ?? []
             var seen = Set<String>()
-            let entities = items.filter { seen.insert($0.slug).inserted }
-                .map { SaveEntity.make($0, cover: thumbnail(for: $0)) }
+            // Image bytes and decoded thumbnails are autoreleased: drain them per batch, since
+            // a task's pool would otherwise hold every batch's covers until the pass ends.
+            let entities = autoreleasepool {
+                items.filter { seen.insert($0.slug).inserted }
+                    .map { SaveEntity.make($0, cover: thumbnail(for: $0)) }
+            }
             do {
                 try await index.indexAppEntities(entities)
                 for slug in wanted { stamps.saves[slug] = now[slug] }

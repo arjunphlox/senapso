@@ -1,5 +1,6 @@
 import AppIntents
 import CoreSpotlight
+import CoreTransferable
 import Foundation
 import SwiftData
 import UniformTypeIdentifiers
