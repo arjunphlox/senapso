@@ -1,5 +1,6 @@
 import SwiftUI
 import UniformTypeIdentifiers
+import SwiftData
 #if os(macOS)
 import AppKit
 #else
