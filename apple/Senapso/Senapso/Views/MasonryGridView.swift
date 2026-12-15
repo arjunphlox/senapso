@@ -346,9 +346,9 @@ struct MasonryGridView: View {
         else if name == Self.needsReviewChip { needsReviewOnly = false } else { selectedTagNames.remove(name) }
     }
 
-    /// What the canvas says when nothing shows (HIG review row 6): a search or filters that
-    /// match no save in the view on screen, or a saved view with no saves yet. Free
-    /// arrangement and the Cover keep their own look.
+    /// What the canvas says when nothing shows (HIG review rows 5 and 6): an empty library,
+    /// a search or filters that match no save in the view on screen (the Cover included), or
+    /// a saved view with no saves yet. Free arrangement keeps its own look.
     private var calendarEmptyNote: CanvasEmptyNote.Note? {
         if firstSaves {
             return .init(title: "Your library is ready.",
@@ -392,6 +392,10 @@ struct MasonryGridView: View {
     /// the first ones (HIG Onboarding › Teach through interactivity, context tips; HIG review
     /// row 5, Dec 15 2026). Goes away by itself with the first save; never a sheet.
     private var firstSaves: Bool {
+        #if DEBUG
+        // Screenshots: the note without adding a folder (Dev can't add one from a script).
+        if ProcessInfo.processInfo.arguments.contains("-screenshotFirstSaves") { return searchText.isEmpty }
+        #endif
         let sources = FolderSources.shared
         guard allItems.isEmpty, searchText.isEmpty, !sources.folders.isEmpty, sources.downloading.isEmpty else { return false }
         return !sources.folders.contains { sources.status[$0.id] == .reading }
@@ -656,7 +660,7 @@ private struct BulkActionPresenters: ViewModifier {
 
 /// The canvas's own words when nothing shows (HIG review row 6, Dec 15 2026): a search or
 /// filters with no match, or a saved view with no saves yet. Drawn in the canvas, never a
-/// sheet; a standard material, not glass, because it sits in the content layer
+/// sheet; the theme's raised surface, not glass, because it sits in the content layer
 /// (HIG Materials › Don’t use Liquid Glass in the content layer). Text grows with Larger Text.
 struct CanvasEmptyNote: View {
     struct Note {
@@ -710,7 +714,10 @@ struct CanvasEmptyNote: View {
         .padding(.horizontal, 24)
         .padding(.vertical, 20)
         .frame(maxWidth: 360)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 14))
+        // The theme's raised surface, not a material: a material came out as a flat grey
+        // slab on the light Cover and the second line lost contrast (Mac shot, Dec 15 2026).
+        .background(theme.surfaceRaised, in: RoundedRectangle(cornerRadius: 14))
+        .overlay(RoundedRectangle(cornerRadius: 14).stroke(theme.border, lineWidth: 1))
         .accessibilityElement(children: .contain)
     }
 }
