@@ -17,9 +17,18 @@
 			</array>
 		</dict>
 	</array>
+	<key>NSUserActivityTypes</key>
+	<array>
+		<string>com.arjunphlox.Senapso.viewSave</string>
+	</array>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>remote-notification</string>
+		<string>processing</string>
+	</array>
+	<key>BGTaskSchedulerPermittedIdentifiers</key>
+	<array>
+		<string>com.arjunphlox.Senapso.spotlight</string>
 	</array>
 	<key>UIAppFonts</key>
 	<array>

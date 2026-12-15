@@ -23,12 +23,18 @@ final class WidgetLinks {
         guard let link = WidgetCache.parse(url) else { return url.scheme == AppIdentity.urlScheme }
         switch link {
         case .item(let slug):
-            let store = CanvasStore.shared
-            store.viewMode = .grid
-            // A save outside the view on screen: show All so the calendar can open it.
-            if store.show != CanvasStore.allID, !store.slugs.contains(slug) { store.show = CanvasStore.allID }
-            openSlug = slug
+            open(slug)
         }
         return true
+    }
+
+    /// Shows one save in the calendar's detail view: from a widget link, a Spotlight
+    /// result or Siri (`OpenSaveIntent`).
+    func open(_ slug: String) {
+        let store = CanvasStore.shared
+        store.viewMode = .grid
+        // A save outside the view on screen: show All so the calendar can open it.
+        if store.show != CanvasStore.allID, !store.slugs.contains(slug) { store.show = CanvasStore.allID }
+        openSlug = slug
     }
 }

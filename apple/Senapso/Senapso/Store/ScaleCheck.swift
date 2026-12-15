@@ -69,6 +69,9 @@ enum ScaleCheck {
             "SCALE %@ stops=%d maxStallMs=%.0f p95StallMs=%.0f peakMemoryMB=%.0f gridRefreshS=%.2f",
             pass ? "PASS" : "FAIL", stops.count * 2, maxStall, p95, peakMemory, refresh
         )
+        // Spotlight indexing ran beside the scroll on a throwaway index: say how far it got, then empty it.
+        NSLog("SCALE spotlightIndexed=%d", SpotlightIndexer.shared.indexedThisLaunch)
+        await SpotlightIndexer.shared.finishScaleCheck()
     }
 
     private static func seed(context: ModelContext) {

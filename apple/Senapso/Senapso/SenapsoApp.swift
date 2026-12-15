@@ -168,6 +168,8 @@ private struct RootView: View {
             }
             // Keep the Home Screen / desktop widgets' cache in step with the library.
             .task { WidgetCacheWriter.shared.start(container: container) }
+            // Saves and saved views in Spotlight and Siri, in small background batches.
+            .task { SpotlightIndexer.shared.start(container: container) }
             // Write saves, edits and deletes to the folders in Settings › Folders.
             .task { FolderWriteObserver.shared.start(container: container) }
             // Safari extension test: let Senapso in Safari read the folders through this app.
@@ -240,6 +242,8 @@ final class SenapsoAppDelegate: NSObject, UIApplicationDelegate {
         didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
     ) -> Bool {
         if !AppIdentity.isDev { application.registerForRemoteNotifications() }
+        // Spotlight's big passes run here, while charging (`SpotlightIndexer`).
+        SpotlightIndexer.registerBackgroundTask()
         return true
     }
 }

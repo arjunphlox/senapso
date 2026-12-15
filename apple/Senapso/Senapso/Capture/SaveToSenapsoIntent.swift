@@ -106,7 +106,8 @@ enum QuickSave {
     }
 }
 
-/// Puts "Save to Senapso" in Shortcuts, Spotlight and Siri without any set-up.
+/// Puts "Save to Senapso", "Open [view]" and "On this day" in Shortcuts, Spotlight and
+/// Siri without any set-up.
 struct SenapsoShortcuts: AppShortcutsProvider {
     static var appShortcuts: [AppShortcut] {
         AppShortcut(
@@ -118,6 +119,27 @@ struct SenapsoShortcuts: AppShortcutsProvider {
             ],
             shortTitle: "Save to Senapso",
             systemImageName: "tray.and.arrow.down"
+        )
+        // HIG row 10 (Dec 15 2026): a saved view by name. The names come from
+        // `SavedViewQuery`; `SpotlightIndexer` refreshes them when the views change.
+        AppShortcut(
+            intent: OpenSavedViewIntent(),
+            phrases: [
+                "Open \(\.$target) in \(.applicationName)",
+                "Show \(\.$target) in \(.applicationName)",
+                "Open a saved view in \(.applicationName)",
+            ],
+            shortTitle: "Open Saved View",
+            systemImageName: "rectangle.stack"
+        )
+        AppShortcut(
+            intent: SavesOnThisDayIntent(),
+            phrases: [
+                "Show what I saved on this day in \(.applicationName)",
+                "What did I save on this day in \(.applicationName)",
+            ],
+            shortTitle: "On This Day",
+            systemImageName: "calendar"
         )
     }
 }
