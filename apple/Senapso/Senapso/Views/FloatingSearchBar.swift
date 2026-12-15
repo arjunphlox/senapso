@@ -19,6 +19,8 @@ struct GridBottomControlBar: View {
     var settingsPopover: Binding<Bool>? = nil
     var addPopover: Binding<Bool>? = nil
     var onSearchFocus: (Bool) -> Void = { _ in }
+    /// Goes up by one to put the cursor in search (Edit › Find on the Mac).
+    var searchFocusRequest = 0
     let onAdd: () -> Void
     let onFilter: () -> Void
     let onSettings: () -> Void
@@ -78,7 +80,7 @@ struct GridBottomControlBar: View {
             }
             // Only while changes aren't saved to a folder (plan step 2, Dec 2 2026).
             UnsavedPill(compactPhone: compactPhone)
-            FloatingSearchField(text: $searchText, compactPhone: compactPhone, onFocus: onSearchFocus)
+            FloatingSearchField(text: $searchText, compactPhone: compactPhone, focusRequest: searchFocusRequest, onFocus: onSearchFocus)
             if !calendar {
                 SenapsoGlassIconButton(
                     systemName: "line.3.horizontal.decrease",
@@ -114,6 +116,8 @@ struct GridBottomControlBar: View {
 struct FloatingSearchField: View {
     @Binding var text: String
     var compactPhone: Bool = false
+    /// Goes up by one to put the cursor here (Edit › Find on the Mac).
+    var focusRequest = 0
     var onFocus: (Bool) -> Void = { _ in }
 
     @Environment(\.appTheme) private var theme
@@ -147,6 +151,7 @@ struct FloatingSearchField: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .focused($focused)
                 .onChange(of: focused) { _, f in onFocus(f) }
+                .onChange(of: focusRequest) { _, _ in focused = true }
             }
             .padding(.horizontal, SenapsoLayout.pillPadding)
         }
