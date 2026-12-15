@@ -55,6 +55,14 @@
           ],
         }, {
           "kind": "group",
+          "path": "Spotlight",
+          "children": [
+            { "path": "SaveEntity.swift", "target-membership": [ "Senapso/compile-sources" ] },
+            { "path": "SaveIntents.swift", "target-membership": [ "Senapso/compile-sources" ] },
+            { "path": "SpotlightIndexer.swift", "target-membership": [ "Senapso/compile-sources" ] },
+          ],
+        }, {
+          "kind": "group",
           "path": "Canvas",
           "children": [
             { "path": "CanvasDoc.swift", "target-membership": [ "Senapso/compile-sources" ] },

@@ -1,3 +1,4 @@
+import AppIntents
 import SwiftUI
 import SwiftData
 
@@ -15,6 +16,12 @@ struct DetailView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
         .background(embedsInPanel ? Color.clear : theme.background)
+        // The open save, for Siri: "add this to Small Wins", "share this" (HIG row 1).
+        .userActivity(SaveEntity.viewingActivity) { activity in
+            activity.title = item.title
+            activity.isEligibleForSearch = false   // Spotlight gets saves from SpotlightIndexer
+            activity.appEntityIdentifier = EntityIdentifier(for: SaveEntity.self, identifier: item.slug)
+        }
         .task(id: item.persistentModelID) {
             SenapsoStore.recordOpen(for: item)
             // An imported item still in the background queue goes first once it's opened.

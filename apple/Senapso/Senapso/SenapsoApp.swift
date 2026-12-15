@@ -167,6 +167,8 @@ private struct RootView: View {
             }
             // Keep the Home Screen / desktop widgets' cache in step with the library.
             .task { WidgetCacheWriter.shared.start(container: container) }
+            // Saves and saved views in Spotlight and Siri, in small background batches.
+            .task { SpotlightIndexer.shared.start(container: container) }
             // Write saves, edits and deletes to the folders in Settings › Folders.
             .task { FolderWriteObserver.shared.start(container: container) }
             // Safari extension test: let Senapso in Safari read the folders through this app.
