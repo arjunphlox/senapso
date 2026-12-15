@@ -774,6 +774,9 @@ struct TimeGridView: View {
         #endif
         .task { await rotateTaglines() }
         .onAppear { if ProcessInfo.processInfo.arguments.contains("-screenshotCopies") { LookAlikeFilter.shared.toggleCopies(context.container) } }
+        #if os(macOS)
+        .focusedSceneValue(\.canvasMenu, menuActions)
+        #endif
         .fileExporter(isPresented: $exporting, document: exportDoc, contentType: .zip,
                       defaultFilename: exportName) { result in
             if case .failure(let e) = result { CanvasStore.shared.notice = "Export failed: \(e.localizedDescription)" }
@@ -1789,7 +1792,6 @@ struct TimeGridView: View {
     private func key(_ press: KeyPress) -> KeyPress.Result {
         if full != nil { DetailViewState.shared.poke() }
         let step: CGFloat = 240
-        let centre = CGPoint(x: size.width / 2, y: size.height / 2)
         func move(_ dx: CGFloat, _ dy: CGFloat) {
             if fullScreen {   // glide there; a tap when the picture's edge stops it
                 let c = currentCam(at: .now)
@@ -1824,31 +1826,76 @@ struct TimeGridView: View {
         default:
             switch press.characters {
             case "h", "H": goRecent(fill: true)
-            case "+" where fullScreen, "=" where fullScreen:
-                interrupt()
-                let hi = fullScreenCamera().k * Self.fullMax
-                if cam.k >= hi * 0.999 { Feel.tap(.edge) }
-                fullZoom(raw: min(hi, cam.k * 1.25), anchor: centre); fullArmed = false
-                cam = clampedFullScreen(cam); pastLimit = false
-            case "+" where filled || full != nil, "=" where filled || full != nil:
-                enterFullScreen()
-            case "+", "=":
-                interrupt(); filled = false; leaveFull()
-                var c = cam; c.zoom(to: min(maxK(size), c.k * 1.25), anchor: centre); cam = clamped(c)
-                settled(); snapFill(after: 0.2)
-            case "-" where fullScreen, "_" where fullScreen:
-                interrupt()
-                let f = fullScreenCamera().k
-                if cam.k <= f * 1.01 { exitFullScreen() } else { fullZoom(raw: max(f, cam.k / 1.25), anchor: centre); fullArmed = false; cam = clampedFullScreen(cam) }
-            case "-", "_":
-                interrupt(); filled = false; leaveFull()
-                var c = cam; c.zoom(to: max(minK(size), c.k / 1.25), anchor: centre); cam = clamped(c)
-                settled()
+            case "+", "=": zoomIn()
+            case "-", "_": zoomOut()
             default: return .ignored
             }
         }
         return .handled
     }
+
+    // MARK: - Zoom (the + and - keys, and View › Zoom In, Zoom Out, Actual Size on the Mac)
+
+    private func zoomIn() {
+        let centre = CGPoint(x: size.width / 2, y: size.height / 2)
+        if fullScreen {
+            interrupt()
+            let hi = fullScreenCamera().k * Self.fullMax
+            if cam.k >= hi * 0.999 { Feel.tap(.edge) }
+            fullZoom(raw: min(hi, cam.k * 1.25), anchor: centre); fullArmed = false
+            cam = clampedFullScreen(cam); pastLimit = false
+        } else if filled || full != nil {
+            enterFullScreen()
+        } else {
+            interrupt(); filled = false; leaveFull()
+            var c = cam; c.zoom(to: min(maxK(size), c.k * 1.25), anchor: centre); cam = clamped(c)
+            settled(); snapFill(after: 0.2)
+        }
+    }
+
+    private func zoomOut() {
+        let centre = CGPoint(x: size.width / 2, y: size.height / 2)
+        if fullScreen {
+            interrupt()
+            let f = fullScreenCamera().k
+            if cam.k <= f * 1.01 { exitFullScreen() } else { fullZoom(raw: max(f, cam.k / 1.25), anchor: centre); fullArmed = false; cam = clampedFullScreen(cam) }
+        } else {
+            interrupt(); filled = false; leaveFull()
+            var c = cam; c.zoom(to: max(minK(size), c.k / 1.25), anchor: centre); cam = clamped(c)
+            settled()
+        }
+    }
+
+    /// Actual Size (⌘0): out of any open save, back to the zoom the arrangement opens at:
+    /// Time the year's row as it shows when you leave the Senapso card, Kind the row's
+    /// left end, Free the whole canvas (Claude assumed, Dec 15 2026).
+    private func actualSize() {
+        leaveFull()
+        filled = false
+        let target: TimeGridCamera
+        if constellation { target = conFitCamera() }
+        else if kindArrange { target = kindFitCamera() }
+        else if layout.hasSenapso { target = .centred(on: .zero, k: outK(layout.headerRect, size), size: size) }
+        else { target = homeCamera() }
+        fly(to: target, duration: 0.64)
+    }
+
+    #if os(macOS)
+    /// What the menu bar's View and File commands do in this window (SenapsoCommands).
+    private var menuActions: CanvasMenuActions {
+        CanvasMenuActions(
+            isCover: cover,
+            canExport: !filled && full == nil,
+            goCover: { goCover() },
+            // All from the Senapso card: out to All by time, as zooming out does.
+            showAll: { if cover { zoomOutSenapso() } else { Task { await store.setShow(CanvasStore.allID) } } },
+            zoomIn: { if full != nil { DetailViewState.shared.poke() }; zoomIn() },
+            zoomOut: { if full != nil { DetailViewState.shared.poke() }; zoomOut() },
+            actualSize: { actualSize() },
+            export: { exportPackage() }
+        )
+    }
+    #endif
 
     // MARK: - Layout
 
