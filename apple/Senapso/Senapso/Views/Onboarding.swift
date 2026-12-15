@@ -51,8 +51,9 @@ struct OnboardingView: View {
     /// The library's count when "Try it" opened: one more means the first save landed.
     @State private var countAtTry: Int?
     @State private var panelHeight: CGFloat = 0
-    /// Keyboard focus starts on Next (Mac showed it on Skip or Back, the first button).
-    @Namespace private var focusSpace
+    /// Keyboard focus starts on Next (the Mac put it on Skip or Back, the first button;
+    /// a default-focus scope didn't move it).
+    @FocusState private var nextFocused: Bool
 
     /// Senapso Dev makes its own test library on the device, never the real one (Dec 6 2026).
     static let folderName = AppIdentity.isDev ? "Senapso Dev Library" : "Senapso Library"
@@ -108,6 +109,11 @@ struct OnboardingView: View {
             // First run: keep the steps up after the folder is added, until Start or Skip.
             if !hasFolder { active = true }
             if current == 3 { countAtTry = sources.shownCount }
+        }
+        .task(id: step) {
+            // After the step's buttons are in place.
+            try? await Task.sleep(for: .milliseconds(120))
+            nextFocused = true
         }
         .onChange(of: step) { _, s in
             message = nil
@@ -325,14 +331,11 @@ struct OnboardingView: View {
             if !(stacked && current == 1 && !hasFolder) {
                 Button(current == Onboarding.steps - 1 ? "Start" : "Next") { next() }
                     .buttonStyle(OnboardingPill(kind: .filled))
-                    .modifier(OnboardingDefaultFocus(space: focusSpace))
+                    .focused($nextFocused)
                     .disabled(current == 1 && !hasFolder)
                     .keyboardShortcut(.defaultAction)
             }
         }
-        #if os(macOS)
-        .focusScope(focusSpace)
-        #endif
     }
 
     private func go(_ s: Int) {
@@ -507,18 +510,6 @@ private struct OnboardingPill: ButtonStyle {
             .overlay { if kind == .outline { Capsule().stroke(theme.border, lineWidth: 1) } }
             .contentShape(Capsule())
             .opacity(!enabled ? 0.4 : configuration.isPressed ? 0.75 : 1)
-    }
-}
-
-/// Mac: keyboard focus starts on Next.
-private struct OnboardingDefaultFocus: ViewModifier {
-    let space: Namespace.ID
-    func body(content: Content) -> some View {
-        #if os(macOS)
-        content.prefersDefaultFocus(in: space)
-        #else
-        content
-        #endif
     }
 }
 
