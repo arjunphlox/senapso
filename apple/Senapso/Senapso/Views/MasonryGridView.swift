@@ -103,6 +103,8 @@ struct MasonryGridView: View {
     private var isCompactPhone: Bool { !embedInPanelLayout && horizontalSizeClass == .compact }
 
     @State private var searchText = ""
+    /// What the first-saves note says after Save What I Copied found nothing or failed.
+    @State private var firstSaveMessage: String?
     @State private var showFilterSheet = false
     @State private var showSettings = false
     @State private var showCapture = false
@@ -294,16 +296,20 @@ struct MasonryGridView: View {
                 kindArrange: CanvasStore.shared.arrange == .kind,
                 showSlugs: CanvasStore.shared.arrange == .free ? nil : CanvasStore.shared.shownSlugs,
                 inlineDetails: isCompactPhone && inlineDetails,
-                filterChips: [lookAlike.chip].compactMap { $0 } + (finders.newsIDs != nil ? [SaveFinders.newsChip] : []) + (finders.colourChip.map { [$0] } ?? [])
-                    + (needsReviewOnly ? [Self.needsReviewChip] : []) + selectedTagNames.sorted(),
-                onRemoveFilter: { name in
-                    if name == lookAlike.chip { lookAlike.clear() }
-                    else if name == SaveFinders.newsChip { finders.clearNews() }
-                    else if name == finders.colourChip { finders.colour = nil }
-                    else if name == Self.needsReviewChip { needsReviewOnly = false } else { selectedTagNames.remove(name) }
-                }
+                filterChips: calendarFilterChips,
+                onRemoveFilter: removeCalendarFilter
             )
             .frame(width: viewport.size.width, height: viewport.size.height)
+            // Nothing to show: say why and offer the one step that brings saves back
+            // (HIG Searching › Best practices; HIG review row 6, Dec 15 2026).
+            .overlay {
+                if fullItem == nil, let note = calendarEmptyNote {
+                    CanvasEmptyNote(note: note)
+                        .padding(.bottom, bar + bottom)
+                        .transition(.opacity)
+                }
+            }
+            .animation(.smooth(duration: 0.2), value: calendarEmptyNote?.title)
             .overlay(alignment: .bottom) {
                 // tag pills just above the bar while search is in use
                 if fullItem == nil && (searchFocused || !searchText.isEmpty) {
@@ -325,6 +331,91 @@ struct MasonryGridView: View {
             }
         }
         .onAppear { LaunchClock.gridAppeared(loaded: allItems.count); LaunchClock.mark("grid") }
+    }
+
+    /// The filters picked, as chips in the top bar.
+    private var calendarFilterChips: [String] {
+        [lookAlike.chip].compactMap { $0 } + (finders.newsIDs != nil ? [SaveFinders.newsChip] : []) + (finders.colourChip.map { [$0] } ?? [])
+            + (needsReviewOnly ? [Self.needsReviewChip] : []) + selectedTagNames.sorted()
+    }
+
+    private func removeCalendarFilter(_ name: String) {
+        if name == lookAlike.chip { lookAlike.clear() }
+        else if name == SaveFinders.newsChip { finders.clearNews() }
+        else if name == finders.colourChip { finders.colour = nil }
+        else if name == Self.needsReviewChip { needsReviewOnly = false } else { selectedTagNames.remove(name) }
+    }
+
+    /// What the canvas says when nothing shows (HIG review row 6): a search or filters that
+    /// match no save in the view on screen, or a saved view with no saves yet. Free
+    /// arrangement and the Cover keep their own look.
+    private var calendarEmptyNote: CanvasEmptyNote.Note? {
+        if firstSaves {
+            return .init(title: "Your library is ready.",
+                         detail: firstSaveMessage ?? "Add your first saves:",
+                         button: "Save What I Copied",
+                         action: saveCopied,
+                         lines: Self.firstSaveWays)
+        }
+        let store = CanvasStore.shared
+        guard store.arrange != .free else { return nil }
+        let inView = store.shownSlugs
+        let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
+        let chips = calendarFilterChips
+        if let m = cachedMatchSlugs {
+            let none = inView.map { $0.isDisjoint(with: m) } ?? m.isEmpty
+            guard none else { return nil }
+            let place = inView == nil ? "" : " in \(store.showName)"
+            if !query.isEmpty {
+                return .init(title: "No saves\(place) match “\(query)”.",
+                             detail: chips.isEmpty ? "Try fewer or other words." : "Try fewer words, or remove a filter.",
+                             button: "Clear Search", action: { searchText = "" })
+            }
+            if let last = chips.last {
+                let n = chips.count
+                return .init(title: n == 1 ? "No saves\(place) match “\(last)”." : "No saves\(place) match all \(n) filters.",
+                             detail: nil,
+                             button: n == 1 ? "Remove Filter" : "Remove “\(last)”",
+                             action: { removeCalendarFilter(last) })
+            }
+            return nil
+        }
+        if let inView, inView.isEmpty, store.show != CanvasStore.allID {
+            return .init(title: "Nothing in \(store.showName) yet.",
+                         detail: "Saves you add to this view show up here.",
+                         button: nil, action: nil)
+        }
+        return nil
+    }
+
+    /// A folder is added and read, and it holds no saves yet: the canvas shows how to make
+    /// the first ones (HIG Onboarding › Teach through interactivity, context tips; HIG review
+    /// row 5, Dec 15 2026). Goes away by itself with the first save; never a sheet.
+    private var firstSaves: Bool {
+        let sources = FolderSources.shared
+        guard allItems.isEmpty, searchText.isEmpty, !sources.folders.isEmpty, sources.downloading.isEmpty else { return false }
+        return !sources.folders.contains { sources.status[$0.id] == .reading }
+    }
+
+    private static var firstSaveWays: [String] {
+        #if os(macOS)
+        ["Drop links or pictures on this window, or on the Senapso icon in the menu bar.",
+         "In Safari or any app, use Share › Senapso.",
+         "Copy a link, then click Save What I Copied."]
+        #else
+        ["In Safari or any app, tap Share, then Senapso.",
+         "Copy a link, then tap Save What I Copied.",
+         "Or ask Siri: “Save to Senapso”."]
+        #endif
+    }
+
+    private func saveCopied() {
+        let inputs = QuickSave.clipboard()
+        guard !inputs.isEmpty else { firstSaveMessage = "Nothing is copied yet. Copy a link or a picture, then try again."; return }
+        firstSaveMessage = nil
+        Task { @MainActor in
+            do { _ = try await QuickSave.save(inputs) } catch { firstSaveMessage = error.localizedDescription }
+        }
     }
 
     /// The chip Needs review shows as in the top bar.
@@ -560,5 +651,66 @@ private struct BulkActionPresenters: ViewModifier {
                 Text(deleteMessage)
             }
             .onAppear { selection.loadAll = { [weak window = libraryWindow] in window?.loadAll() } }
+    }
+}
+
+/// The canvas's own words when nothing shows (HIG review row 6, Dec 15 2026): a search or
+/// filters with no match, or a saved view with no saves yet. Drawn in the canvas, never a
+/// sheet; a standard material, not glass, because it sits in the content layer
+/// (HIG Materials › Don’t use Liquid Glass in the content layer). Text grows with Larger Text.
+struct CanvasEmptyNote: View {
+    struct Note {
+        let title: String
+        let detail: String?
+        let button: String?
+        let action: (() -> Void)?
+        /// Ways to do it, one per line (first saves).
+        var lines: [String] = []
+    }
+
+    let note: Note
+    @Environment(\.appTheme) private var theme
+
+    var body: some View {
+        VStack(spacing: 8) {
+            Text(note.title)
+                .font(.karst(.title3))
+                .foregroundStyle(theme.textPrimary)
+            if let detail = note.detail {
+                Text(detail)
+                    .font(.karst(.body))
+                    .foregroundStyle(theme.textSecondary)
+            }
+            if !note.lines.isEmpty {
+                VStack(alignment: .leading, spacing: 6) {
+                    ForEach(note.lines, id: \.self) { line in
+                        Label { Text(line) } icon: { Image(systemName: "circle.fill").font(.system(size: 5)) }
+                            .labelStyle(.titleAndIcon)
+                    }
+                }
+                .font(.karst(.body))
+                .foregroundStyle(theme.textSecondary)
+                .multilineTextAlignment(.leading)
+                .padding(.top, 4)
+            }
+            if let button = note.button, let action = note.action {
+                Button(button, action: action)
+                    .font(.karst(size: SenapsoLayout.pillFontSize))
+                    .foregroundStyle(theme.accentContrast)
+                    .padding(.horizontal, SenapsoLayout.pillPadding)
+                    .frame(minHeight: SenapsoLayout.pillHeight)
+                    .background(theme.accentColor, in: Capsule())
+                    .contentShape(Capsule())
+                    .buttonStyle(.plain)
+                    .padding(.top, 6)
+            }
+        }
+        .multilineTextAlignment(.center)
+        .fixedSize(horizontal: false, vertical: true)
+        .padding(.horizontal, 24)
+        .padding(.vertical, 20)
+        .frame(maxWidth: 360)
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 14))
+        .accessibilityElement(children: .contain)
     }
 }

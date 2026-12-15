@@ -1158,6 +1158,15 @@ struct TimeGridView: View {
     /// years in Time, the kinds in Kind). Export alone sits at the top right. Folders moved
     /// into Settings.
     private func topBar(_ f: CGRect) -> some View {
+        // One glass container for the row (HIG Materials › Liquid Glass; HIG review row 15,
+        // Dec 15 2026): the pills are drawn together in one pass. Spacing 0 keeps each pill
+        // its own shape at rest, so the bar looks as before.
+        GlassEffectContainer(spacing: 0) { topBarRow }
+            .fixedSize()
+            .offset(x: pillX, y: toolbarTop)
+    }
+
+    private var topBarRow: some View {
         HStack(spacing: 8) {
             viewPill
                 .accessibilityIdentifier("top.view")   // SenapsoUITests/TopBarLaunchTests
@@ -1179,8 +1188,6 @@ struct TimeGridView: View {
                 .accessibilityLabel("Remove filter \(name)")
             }
         }
-        .fixedSize()
-        .offset(x: pillX, y: toolbarTop)
     }
 
     /// The view pill: Cover, then All and the saved views, each with how many saves it shows.
