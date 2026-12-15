@@ -675,15 +675,26 @@ struct CanvasEmptyNote: View {
     let note: Note
     @Environment(\.appTheme) private var theme
 
+    /// The first-saves note sits on the Cover. In dark mode it takes the Cover's own colours,
+    /// so it doesn't read as a dark slab on the light Cover (Arjun picked "Follow the Cover",
+    /// Dec 15 2026). Light mode and the other notes keep the theme's surface.
+    private var onCover: Bool { !note.lines.isEmpty && theme.mode == .dark }
+    private var card: Color { onCover ? theme.accentColor : theme.surfaceRaised }
+    private var ink: Color { onCover ? theme.accentContrast : theme.textPrimary }
+    private var inkSecondary: Color { onCover ? theme.accentContrast.opacity(0.8) : theme.textSecondary }
+    private var buttonFill: Color { onCover ? theme.accentContrast : theme.accentColor }
+    private var buttonInk: Color { onCover ? theme.accentColor : theme.accentContrast }
+    private var edge: Color { onCover ? theme.accentContrast.opacity(0.25) : theme.border }
+
     var body: some View {
         VStack(spacing: 8) {
             Text(note.title)
                 .font(.karst(.title3))
-                .foregroundStyle(theme.textPrimary)
+                .foregroundStyle(ink)
             if let detail = note.detail {
                 Text(detail)
                     .font(.karst(.body))
-                    .foregroundStyle(theme.textSecondary)
+                    .foregroundStyle(inkSecondary)
             }
             if !note.lines.isEmpty {
                 VStack(alignment: .leading, spacing: 6) {
@@ -693,17 +704,17 @@ struct CanvasEmptyNote: View {
                     }
                 }
                 .font(.karst(.body))
-                .foregroundStyle(theme.textSecondary)
+                .foregroundStyle(inkSecondary)
                 .multilineTextAlignment(.leading)
                 .padding(.top, 4)
             }
             if let button = note.button, let action = note.action {
                 Button(button, action: action)
                     .font(.karst(size: SenapsoLayout.pillFontSize))
-                    .foregroundStyle(theme.accentContrast)
+                    .foregroundStyle(buttonInk)
                     .padding(.horizontal, SenapsoLayout.pillPadding)
                     .frame(minHeight: SenapsoLayout.pillHeight)
-                    .background(theme.accentColor, in: Capsule())
+                    .background(buttonFill, in: Capsule())
                     .contentShape(Capsule())
                     .buttonStyle(.plain)
                     .padding(.top, 6)
@@ -716,8 +727,8 @@ struct CanvasEmptyNote: View {
         .frame(maxWidth: 360)
         // The theme's raised surface, not a material: a material came out as a flat grey
         // slab on the light Cover and the second line lost contrast (Mac shot, Dec 15 2026).
-        .background(theme.surfaceRaised, in: RoundedRectangle(cornerRadius: 14))
-        .overlay(RoundedRectangle(cornerRadius: 14).stroke(theme.border, lineWidth: 1))
+        .background(card, in: RoundedRectangle(cornerRadius: 14))
+        .overlay(RoundedRectangle(cornerRadius: 14).stroke(edge, lineWidth: 1))
         .accessibilityElement(children: .contain)
     }
 }
