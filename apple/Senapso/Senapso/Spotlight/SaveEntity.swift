@@ -167,7 +167,14 @@ nonisolated struct SaveEntityQuery: EntityStringQuery, IndexedEntityQuery {
             predicate: #Predicate { $0.title.localizedStandardContains(words) },
             sortBy: [SortDescriptor(\.addedAt, order: .reverse)])
         d.fetchLimit = 20
-        let items = (try? context.fetch(d)) ?? []
+        var items = (try? context.fetch(d)) ?? []
+        if items.isEmpty {
+            // Siri may mishear a name ("comet a" for KOMETA). Try a loose match on titles.
+            var all = FetchDescriptor<Item>(sortBy: [SortDescriptor(\.addedAt, order: .reverse)])
+            all.propertiesToFetch = [\.title, \.slug, \.addedAt]
+            let pool = (try? context.fetch(all)) ?? []
+            items = LooseMatch.rank(pool, query: words, name: { $0.title }, limit: 20)
+        }
         return Self.unique(items).map { SaveEntity.make($0, cover: SpotlightIndexer.thumbnail(for: $0)) }
     }
 
@@ -256,7 +263,9 @@ nonisolated struct SavedViewQuery: EntityStringQuery, IndexedEntityQuery {
 
     @MainActor
     func entities(matching string: String) async throws -> [SavedViewEntity] {
-        Self.all().filter { $0.name.localizedStandardContains(string) }
+        let views = Self.all()
+        let exact = views.filter { $0.name.localizedStandardContains(string) }
+        return exact.isEmpty ? LooseMatch.rank(views, query: string, name: { $0.name }, limit: 10) : exact
     }
 
     @MainActor
@@ -268,5 +277,54 @@ nonisolated struct SavedViewQuery: EntityStringQuery, IndexedEntityQuery {
 
     func reindexAllEntities(indexDescription: CSSearchableIndexDescription) async throws {
         await SpotlightIndexer.shared.reindexViews()
+    }
+}
+
+// MARK: - Loose matching
+
+/// Finds names close to what Siri heard, for when a plain "contains" finds nothing.
+/// Case, accents, spaces and punctuation are ignored, and a few letters may differ:
+/// none up to 3 letters, 1 up to 7, then 2. "comet a" finds "KOMETA Typefaces".
+nonisolated enum LooseMatch {
+    static func fold(_ s: String) -> [Character] {
+        Array(s.folding(options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive], locale: nil)
+            .filter { $0.isLetter || $0.isNumber })
+    }
+
+    static func allowedEdits(_ length: Int) -> Int {
+        length <= 3 ? 0 : (length <= 7 ? 1 : 2)
+    }
+
+    /// The fewest edits that turn `query` into some run of letters inside `text`
+    /// (approximate substring match, Sellers' algorithm).
+    static func distance(_ query: [Character], in text: [Character], cap: Int) -> Int {
+        guard !query.isEmpty else { return 0 }
+        var prev = Array(0...query.count)
+        var best = prev[query.count]
+        var cur = prev
+        for t in text {
+            cur[0] = 0
+            for i in 1...query.count {
+                let cost = query[i - 1] == t ? 0 : 1
+                cur[i] = min(prev[i - 1] + cost, prev[i] + 1, cur[i - 1] + 1)
+            }
+            best = min(best, cur[query.count])
+            if best == 0 { return 0 }
+            swap(&prev, &cur)
+        }
+        return min(best, cap + 1)
+    }
+
+    /// The elements whose name is within the allowed edits, closest first, keeping the
+    /// input order (newest first) among equals.
+    static func rank<T>(_ pool: [T], query: String, name: (T) -> String, limit: Int) -> [T] {
+        let q = fold(query)
+        let cap = allowedEdits(q.count)
+        guard !q.isEmpty else { return [] }
+        let scored = pool.enumerated().compactMap { (i, e) -> (Int, Int, T)? in
+            let d = distance(q, in: fold(name(e)), cap: cap)
+            return d <= cap ? (d, i, e) : nil
+        }
+        return scored.sorted { ($0.0, $0.1) < ($1.0, $1.1) }.prefix(limit).map(\.2)
     }
 }
