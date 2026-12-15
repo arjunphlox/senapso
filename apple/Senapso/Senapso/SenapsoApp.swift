@@ -241,6 +241,8 @@ final class SenapsoAppDelegate: NSObject, UIApplicationDelegate {
         didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
     ) -> Bool {
         if !AppIdentity.isDev { application.registerForRemoteNotifications() }
+        // Spotlight's big passes run here, while charging (`SpotlightIndexer`).
+        SpotlightIndexer.registerBackgroundTask()
         return true
     }
 }
