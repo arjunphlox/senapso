@@ -134,7 +134,7 @@ struct ViewPicturesWidget: Widget {
             ViewPicturesView(entry: entry)
         }
         .configurationDisplayName("Pictures")
-        .description("Pictures from your saves, one at a time. Pick All or a canvas.")
+        .description("See pictures from your saves, one at a time, from All or a saved view.")
         .supportedFamilies([.systemSmall, .systemMedium, .systemLarge, .systemExtraLarge])
         .contentMarginsDisabled()
     }

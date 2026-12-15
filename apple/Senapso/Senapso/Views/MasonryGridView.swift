@@ -116,6 +116,8 @@ struct MasonryGridView: View {
     @State private var settingsPopover = false
     @State private var addPopover = false
     @State private var searchFocused = false
+    /// Edit › Find (⌘F) on the Mac: goes up by one to put the cursor in search.
+    @State private var searchFocusRequest = 0
 
     @State private var cachedTagFilteredItems: [Item] = []
     /// Calendar: slugs that pass search + filters (nil = everything shows).
@@ -304,6 +306,9 @@ struct MasonryGridView: View {
                 }
             )
             .frame(width: viewport.size.width, height: viewport.size.height)
+            #if os(macOS)
+            .focusedSceneValue(\.barMenu, barMenuActions)
+            #endif
             .overlay(alignment: .bottom) {
                 // tag pills just above the bar while search is in use
                 if fullItem == nil && (searchFocused || !searchText.isEmpty) {
@@ -326,6 +331,22 @@ struct MasonryGridView: View {
         }
         .onAppear { LaunchClock.gridAppeared(loaded: allItems.count); LaunchClock.mark("grid") }
     }
+
+    #if os(macOS)
+    /// Edit › Find and File › New Save (SenapsoCommands). Find works while the search bar
+    /// shows (not in a save's detail view or while saves are selected); New Save opens Add
+    /// as the bar's button does.
+    private var barMenuActions: BarMenuActions {
+        let barShows = fullItem == nil && !selection.isActive
+        return BarMenuActions(
+            canFind: barShows,
+            find: { searchFocusRequest &+= 1 },
+            newSave: {
+                if barShows { addPopover = true } else { onImport?() ?? (showCapture = true) }
+            }
+        )
+    }
+    #endif
 
     /// The chip Needs review shows as in the top bar.
     private static let needsReviewChip = "Needs review"
@@ -436,6 +457,7 @@ struct MasonryGridView: View {
             settingsPopover: pops ? $settingsPopover : nil,
             addPopover: pops ? $addPopover : nil,
             onSearchFocus: { searchFocused = $0 },
+            searchFocusRequest: searchFocusRequest,
             onAdd: { onImport?() ?? (showCapture = true) },
             onFilter: { onFilters?() ?? (showFilterSheet = true) },
             onSettings: { onSettings?() ?? (showSettings = true) }

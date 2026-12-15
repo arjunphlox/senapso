@@ -102,6 +102,7 @@ struct SenapsoApp: App {
         .handlesExternalEvents(matching: ["*"])
         #if os(macOS)
         .defaultSize(width: 1200, height: 800)
+        .commands { SenapsoCommands() }
         #endif
     }
 
@@ -284,6 +285,108 @@ enum SyncHealth {
         sqlite3_finalize(stmt)
         print(cols.joined(separator: "|"))
         exit(0)
+    }
+}
+#endif
+
+#if os(macOS)
+// MARK: - Menu bar (Apple HIG row 14, Arjun Dec 15 2026)
+
+/// What the canvas in the front window can do from the menu bar (TimeGridView).
+struct CanvasMenuActions {
+    var isCover: Bool
+    var canExport: Bool
+    var goCover: () -> Void
+    var showAll: () -> Void
+    var zoomIn: () -> Void
+    var zoomOut: () -> Void
+    var actualSize: () -> Void
+    var export: () -> Void
+}
+
+/// What the bottom bar in the front window can do from the menu bar (MasonryGridView).
+struct BarMenuActions {
+    var canFind: Bool
+    var find: () -> Void
+    var newSave: () -> Void
+}
+
+extension FocusedValues {
+    @Entry var canvasMenu: CanvasMenuActions?
+    @Entry var barMenu: BarMenuActions?
+}
+
+/// File › New Save (⌘N) and Export… (⌘E); Edit › Find… (⌘F); View › Cover, All and the
+/// saved views (⌘1, ⌘2, ⌘3…), Time, Kind, Free (⌥⌘1–3), Zoom In (⌘+), Zoom Out (⌘−),
+/// Actual Size (⌘0). The same commands as the window's pills and buttons; greyed out where
+/// the window can't do them now (the first-run welcome, a save's detail view).
+struct SenapsoCommands: Commands {
+    @FocusedValue(\.canvasMenu) private var canvas
+    @FocusedValue(\.barMenu) private var bar
+    private var store: CanvasStore { .shared }
+
+    var body: some Commands {
+        // One window, one library: New Save takes New Window's place and key.
+        CommandGroup(replacing: .newItem) {
+            Button("New Save") { bar?.newSave() }
+                .keyboardShortcut("n")
+                .disabled(bar == nil)
+        }
+        CommandGroup(replacing: .importExport) {
+            Button("Export…") { canvas?.export() }
+                .keyboardShortcut("e")
+                .disabled(canvas?.canExport != true)
+        }
+        // Replaces the text Find submenu, whose Use Selection for Find held ⌘E.
+        CommandGroup(replacing: .textEditing) {
+            Button("Find…") { bar?.find() }
+                .keyboardShortcut("f")
+                .disabled(bar?.canFind != true)
+        }
+        CommandGroup(before: .toolbar) {
+            Toggle("Cover", isOn: Binding(get: { canvas?.isCover == true }, set: { _ in canvas?.goCover() }))
+                .keyboardShortcut("1")
+                .disabled(canvas == nil)
+            Toggle("All", isOn: Binding(
+                get: { canvas.map { !$0.isCover } == true && store.show == CanvasStore.allID },
+                set: { _ in canvas?.showAll() }))
+                .keyboardShortcut("2")
+                .disabled(canvas == nil)
+            ForEach(Array(store.canvases.enumerated()), id: \.element.id) { i, view in
+                Toggle(view.name, isOn: Binding(
+                    get: { store.show == view.id },
+                    set: { _ in Task { await store.setShow(view.id) } }))
+                    // ⌘3 to ⌘9 for the first seven saved views
+                    .keyboardShortcut(i < 7 ? KeyboardShortcut(KeyEquivalent(Character("\(i + 3)")), modifiers: .command) : nil)
+                    .disabled(canvas == nil)
+            }
+            Divider()
+            ForEach(Array(CanvasArrange.allCases.enumerated()), id: \.element) { i, a in
+                Toggle(a.label, isOn: Binding(
+                    get: { canvas.map { !$0.isCover } == true && store.arrange == a },
+                    set: { _ in
+                        // Time on the Senapso card: out to All by time, as zooming out does.
+                        if canvas?.isCover == true, store.arrange == a { canvas?.showAll(); return }
+                        guard store.arrange != a else { return }
+                        Feel.tap(.tick)
+                        withAnimation(.smooth(duration: 0.25)) { store.arrange = a }
+                    }))
+                    .keyboardShortcut(KeyEquivalent(Character("\(i + 1)")), modifiers: [.command, .option])
+                    // Free needs a saved view, as in the arrange pill.
+                    .disabled(canvas == nil || (a == .free && store.show == CanvasStore.allID))
+            }
+            Divider()
+            Button("Zoom In") { canvas?.zoomIn() }
+                .keyboardShortcut("+")
+                .disabled(canvas == nil)
+            Button("Zoom Out") { canvas?.zoomOut() }
+                .keyboardShortcut("-")
+                .disabled(canvas == nil)
+            Button("Actual Size") { canvas?.actualSize() }
+                .keyboardShortcut("0")
+                .disabled(canvas == nil)
+            Divider()
+        }
     }
 }
 #endif
