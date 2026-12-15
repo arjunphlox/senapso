@@ -37,7 +37,9 @@ struct GridBottomControlBar: View {
     }
 
     var body: some View {
-        row.frame(maxWidth: .infinity)
+        // One glass container for the bar (HIG review row 15): drawn in one pass; spacing 0
+        // keeps every button its own shape, so the bar looks as before.
+        GlassEffectContainer(spacing: 0) { row }.frame(maxWidth: .infinity)
     }
 
     /// The Settings popover's width; its anchor below keeps it inside the window.
@@ -80,6 +82,8 @@ struct GridBottomControlBar: View {
             }
             // Only while changes aren't saved to a folder (plan step 2, Dec 2 2026).
             UnsavedPill(compactPhone: compactPhone)
+            // Only while iCloud is still downloading folder files (HIG review row 11).
+            DownloadingPill(compactPhone: compactPhone)
             FloatingSearchField(text: $searchText, compactPhone: compactPhone, focusRequest: searchFocusRequest, onFocus: onSearchFocus)
             if !calendar {
                 SenapsoGlassIconButton(
@@ -473,10 +477,17 @@ struct FolderAttentionDot: View {
 
     var body: some View {
         if sources.needsAttention {
+            // A "!" inside, so the sign doesn't rest on colour alone (HIG Accessibility ›
+            // Convey information with more than color; HIG review row 13, Dec 15 2026).
             Circle()
                 .fill(Color.orange)
-                .frame(width: 8, height: 8)
-                .offset(x: -2, y: 2)
+                .frame(width: 12, height: 12)
+                .overlay {
+                    Text("!")
+                        .font(.karst(size: 9, weight: .semibold))
+                        .foregroundStyle(.black)
+                }
+                .offset(x: -1, y: 1)
                 .allowsHitTesting(false)
                 .accessibilityLabel("A folder needs attention")
         }

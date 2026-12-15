@@ -244,7 +244,7 @@ struct FolderSourcesSection: View {
         case .covered(let name): message = "Already covered by \(name)."
         case .covers(let name): message = "That folder holds \(name), which is already added."
         case .devRefused: message = FolderSources.devRefusedMessage
-        case .failed: message = "Couldn’t open that folder."
+        case .failed: message = "Senapso couldn’t keep access to that folder. Add it again."
         }
     }
 
@@ -286,7 +286,7 @@ private struct FolderMissingRows: View {
                        let name = sources.folders.first(where: { $0.id == saves })?.name {
                         Button("Add them to \(name)") {
                             let wrote = sources.putBack(missing)
-                            note = wrote > 0 ? "Added \(wrote.formatted()) item\(wrote == 1 ? "" : "s") to the folder" : "Couldn’t write to the folder"
+                            note = wrote > 0 ? "Added \(wrote.formatted()) item\(wrote == 1 ? "" : "s") to the folder" : "Couldn’t write to \(name). Use ⋯ › Pick again to give Senapso access."
                             refresh()
                         }
                     }

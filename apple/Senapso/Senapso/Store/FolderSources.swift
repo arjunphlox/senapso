@@ -154,7 +154,7 @@ final class FolderSources {
             let bad = Self.loadBroken(folder.id)
             if !bad.isEmpty { broken[folder.id] = bad }
             if let url = resolve(folder) { roots[folder.id] = url; status[folder.id] = .ready }
-            else { status[folder.id] = .unreachable("Not reachable. It may have moved: use ⋯ › Pick again.") }
+            else { status[folder.id] = .unreachable("Senapso can’t find this folder. It may have moved or been renamed: use ⋯ › Pick again.") }
         }
         rebuildLookup()
         refreshUnsaved(pendingWrites)
@@ -320,7 +320,7 @@ final class FolderSources {
         guard let folder = folders.first(where: { $0.id == id }) else { return }
         if status[id] == .reading { folderLog.notice("read skipped, still reading \(folder.name, privacy: .public)"); return }
         guard let root = roots[id] ?? resolve(folder) else {
-            status[id] = .unreachable("Not reachable. It may have moved: use ⋯ › Pick again.")
+            status[id] = .unreachable("Senapso can’t find this folder. It may have moved or been renamed: use ⋯ › Pick again.")
             return
         }
         roots[id] = root
@@ -988,13 +988,13 @@ nonisolated enum FolderScanner {
         let fm = FileManager.default
         var isDir: ObjCBool = false
         guard fm.fileExists(atPath: root.path, isDirectory: &isDir), isDir.boolValue else {
-            return (.failure("Not reachable. It may have moved: use ⋯ › Pick again."), [:], 0, [:])
+            return (.failure("Senapso can’t find this folder. It may have moved or been renamed: use ⋯ › Pick again."), [:], 0, [:])
         }
         let keys: [URLResourceKey] = [.isDirectoryKey, .contentModificationDateKey, .fileSizeKey,
                                       .isUbiquitousItemKey, .ubiquitousItemDownloadingStatusKey]
         var waiting = 0
         guard let walker = fm.enumerator(at: root, includingPropertiesForKeys: keys, options: [.skipsPackageDescendants]) else {
-            return (.failure("Not reachable right now."), [:], 0, [:])
+            return (.failure("Senapso can’t open this folder right now. If this stays, use ⋯ › Pick again."), [:], 0, [:])
         }
         let base = root.standardizedFileURL.path
         var out: [String: FolderIndexEntry] = [:]

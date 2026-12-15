@@ -38,7 +38,8 @@ import UIKit
         idleLoop = Task { @MainActor [weak self] in
             while let self, self.slug != nil, !Task.isCancelled {
                 try? await Task.sleep(for: .milliseconds(500))
-                if !self.chromeHidden, self.slug != nil, Date().timeIntervalSince(self.lastActivity) >= Self.idleDelay {
+                if !self.chromeHidden, self.slug != nil, !Self.assistiveTechOn,
+                   Date().timeIntervalSince(self.lastActivity) >= Self.idleDelay {
                     withAnimation(.easeOut(duration: 0.3)) { self.chromeHidden = true }
                 }
             }
@@ -46,6 +47,18 @@ import UIKit
         }
     }
     func stopIdle() { idleLoop?.cancel(); idleLoop = nil; chromeHidden = false }
+
+    /// VoiceOver, Switch Control or full keyboard control is on: the bars never hide on a
+    /// timer, because people using them need time to reach the controls (HIG Accessibility ›
+    /// Minimize use of time-boxed interface elements; HIG review row 8, Dec 15 2026).
+    static var assistiveTechOn: Bool {
+        #if os(macOS)
+        let ws = NSWorkspace.shared
+        return ws.isVoiceOverEnabled || ws.isSwitchControlEnabled || NSApplication.shared.isFullKeyboardAccessEnabled
+        #else
+        return UIAccessibility.isVoiceOverRunning || UIAccessibility.isSwitchControlRunning
+        #endif
+    }
 }
 
 /// Cover image + horizontal thumbnail strip with PhotosPicker add control.

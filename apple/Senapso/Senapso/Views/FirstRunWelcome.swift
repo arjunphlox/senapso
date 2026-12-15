@@ -136,7 +136,7 @@ struct FirstRunWelcome: View {
         case .covered(let name): message = "Already covered by \(name)."
         case .covers(let name): message = "That folder holds \(name), which is already added."
         case .devRefused: message = FolderSources.devRefusedMessage
-        case .failed: message = "Couldn’t open that folder. Try “Use a folder I already have”."
+        case .failed: message = "Senapso couldn’t keep access to that folder. Pick it again with “Use a folder I already have…”."
         }
         if case .added = outcome { return true }
         return false
@@ -177,7 +177,15 @@ struct FirstRunWelcome: View {
                 do {
                     try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
                 } catch {
-                    message = "Couldn’t make the folder there. Try another place."
+                    // Say why when Senapso can tell (HIG review row 12, Dec 15 2026).
+                    let parent = url.deletingLastPathComponent()
+                    if !FileManager.default.fileExists(atPath: parent.path), parent.path.hasPrefix(Self.iCloudDrive.path) {
+                        message = "iCloud Drive isn’t on for this Mac. Turn it on in System Settings › Apple Account › iCloud, or pick another place."
+                    } else if (error as NSError).code == NSFileWriteNoPermissionError {
+                        message = "Senapso isn’t allowed to make a folder there. Pick another place."
+                    } else {
+                        message = "Couldn’t make the folder there: \(error.localizedDescription) Pick another place."
+                    }
                     return
                 }
                 finish(url)
